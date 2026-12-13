@@ -18,6 +18,7 @@ export default function SettingsPage() {
     gstNumber: "",
     defaultHourlyRate: "1200",
     docAlertDays: "30",
+    upiId: "",
   });
 
   const [pwd, setPwd] = useState({
@@ -41,6 +42,7 @@ export default function SettingsPage() {
             gstNumber: data.settings.gstNumber ?? "",
             defaultHourlyRate: String(data.settings.defaultHourlyRate ?? 1200),
             docAlertDays: String(data.settings.docAlertDays ?? 30),
+            upiId: data.settings.upiId ?? "",
           });
         }
         if (data?.user) {
@@ -241,6 +243,18 @@ export default function SettingsPage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                UPI ID (for WhatsApp payment links)
+              </label>
+              <input
+                value={biz.upiId}
+                onChange={(e) => setBiz({ ...biz, upiId: e.target.value })}
+                placeholder="e.g. naveen@okaxis"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+              />
             </div>
 
             <div className="pt-2">

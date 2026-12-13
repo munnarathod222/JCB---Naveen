@@ -8,16 +8,24 @@ datasource db {
 }
 
 model Jcb {
-  id                 String        @id @default(cuid())
-  name               String
-  registrationNumber String        @unique
-  model              String?
-  runningHours       Float         @default(0)
-  status             String        @default("ACTIVE") // ACTIVE, MAINTENANCE, INACTIVE
-  emiAmount          Float?
-  emiDueDay          Int?
-  createdAt          DateTime      @default(now())
-  updatedAt          DateTime      @updatedAt
+  id                      String        @id @default(cuid())
+  name                    String
+  registrationNumber      String        @unique
+  model                   String?
+  runningHours            Float         @default(0)
+  status                  String        @default("ACTIVE") // ACTIVE, MAINTENANCE, INACTIVE
+  emiAmount               Float?
+  emiDueDay               Int?
+  lastService250Hrs       Float         @default(0)
+  lastService500Hrs       Float         @default(0)
+  lastService1000Hrs      Float         @default(0)
+  driverMonthlySalary     Float         @default(0)
+  monthlyInsuranceReserve Float         @default(0)
+  defaultHourlyRate       Float         @default(1200)
+  avgFuelBurnLph          Float         @default(4.5)
+  workingDaysPerMonth     Int           @default(26)
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
 
   images             JcbImage[]
   documents          JcbDocument[]
@@ -131,6 +139,7 @@ model TripLog {
   employeeId    String?
   clientId      String
   date          DateTime  @default(now())
+  workLocation  String?
   startReading  Float?
   endReading    Float?
   workedHours   Float
@@ -209,6 +218,7 @@ model AppSetting {
   gstNumber         String?
   defaultHourlyRate Float    @default(1200)
   docAlertDays      Int      @default(30)
+  upiId             String?
   updatedAt         DateTime @updatedAt
 }
 

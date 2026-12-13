@@ -10,6 +10,11 @@ const updateJcbSchema = z.object({
   status: z.enum(["ACTIVE", "MAINTENANCE", "INACTIVE"]).optional(),
   emiAmount: z.coerce.number().min(0).optional().nullable(),
   emiDueDay: z.coerce.number().int().min(1).max(31).optional().nullable(),
+  driverMonthlySalary: z.coerce.number().min(0).optional(),
+  monthlyInsuranceReserve: z.coerce.number().min(0).optional(),
+  defaultHourlyRate: z.coerce.number().min(0).optional(),
+  avgFuelBurnLph: z.coerce.number().min(0).optional(),
+  workingDaysPerMonth: z.coerce.number().int().min(1).max(31).optional(),
 });
 
 export async function GET(

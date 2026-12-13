@@ -12,6 +12,7 @@ type ClientOpt = { id: string; name: string; phone: string | null };
 type TripItem = {
   id: string;
   date: string;
+  workLocation: string | null;
   workedHours: number;
   ratePerHour: number;
   totalRevenue: number;
@@ -43,6 +44,7 @@ export default function TripLogsPage() {
     employeeId: "",
     clientId: "",
     date: new Date().toISOString().split("T")[0],
+    workLocation: "",
     startReading: "",
     endReading: "",
     workedHours: "",
@@ -144,6 +146,7 @@ export default function TripLogsPage() {
       setShowAddTrip(false);
       setForm((f) => ({
         ...f,
+        workLocation: "",
         startReading: "",
         endReading: "",
         workedHours: "",
@@ -247,6 +250,7 @@ export default function TripLogsPage() {
                         </Link>
                         <div className="text-xs text-slate-500">
                           {t.jcb.name} • {t.employee?.name ?? "No driver"}
+                          {t.workLocation ? ` • ${t.workLocation}` : ""}
                         </div>
                       </div>
                       <span
@@ -315,6 +319,7 @@ export default function TripLogsPage() {
                       <th className="py-3 px-4">Date</th>
                       <th className="py-3 px-4">JCB / Driver</th>
                       <th className="py-3 px-4">Client</th>
+                      <th className="py-3 px-4">Work Place</th>
                       <th className="py-3 px-4">Hours × Rate</th>
                       <th className="py-3 px-4">Revenue</th>
                       <th className="py-3 px-4">Bhatta (Client)</th>
@@ -341,6 +346,9 @@ export default function TripLogsPage() {
                             >
                               {t.client.name}
                             </Link>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">
+                            {t.workLocation || "—"}
                           </td>
                           <td className="py-3 px-4">
                             {formatHours(t.workedHours)} × {formatCurrency(t.ratePerHour)}
@@ -460,6 +468,18 @@ export default function TripLogsPage() {
                 </select>
               </div>
 
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Work Place / Site
+                </label>
+                <input
+                  value={form.workLocation}
+                  onChange={(e) => setForm({ ...form, workLocation: e.target.value })}
+                  placeholder="e.g. Chakan MIDC Plot 4"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Date *</label>
@@ -495,6 +515,18 @@ export default function TripLogsPage() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Work Place / Site
+                </label>
+                <input
+                  value={form.workLocation}
+                  onChange={(e) => setForm({ ...form, workLocation: e.target.value })}
+                  placeholder="e.g. Chakan MIDC Plot 4"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
@@ -550,6 +582,18 @@ export default function TripLogsPage() {
                 <div className="text-lg font-bold text-slate-900">
                   {formatCurrency(calculatedRevenue)}
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Work Place / Site
+                </label>
+                <input
+                  value={form.workLocation}
+                  onChange={(e) => setForm({ ...form, workLocation: e.target.value })}
+                  placeholder="e.g. Chakan MIDC Plot 4"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
               </div>
 
               <div className="grid grid-cols-3 gap-3">

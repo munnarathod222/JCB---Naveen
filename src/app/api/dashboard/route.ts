@@ -1,11 +1,24 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getExpiryStatus } from "@/lib/format";
+import { evaluateJcbServices } from "@/lib/serviceAlerts";
 
 export async function GET() {
   try {
-    const [jcbs, trips, expenses, jcbDocs, empDocs, recentTrips] = await Promise.all([
-      prisma.jcb.findMany({ select: { id: true, name: true, status: true, emiAmount: true, emiDueDay: true, runningHours: true } }),
+    const [jcbs, trips, expenses, jcbDocs, empDocs, recentTrips, settings] = await Promise.all([
+      prisma.jcb.findMany({
+        select: {
+          id: true,
+          name: true,
+          status: true,
+          emiAmount: true,
+          emiDueDay: true,
+          runningHours: true,
+          lastService250Hrs: true,
+          lastService500Hrs: true,
+          lastService1000Hrs: true,
+        },
+      }),
       prisma.tripLog.findMany({
         select: {
           id: true,
@@ -14,7 +27,10 @@ export async function GET() {
           paymentStatus: true,
           dueDate: true,
           date: true,
-          client: { select: { id: true, name: true } },
+          workLocation: true,
+          workedHours: true,
+          ratePerHour: true,
+          client: { select: { id: true, name: true, phone: true } },
           jcb: { select: { name: true } },
         },
       }),
@@ -35,6 +51,7 @@ export async function GET() {
         orderBy: { date: "desc" },
         take: 5,
       }),
+      prisma.appSetting.findUnique({ where: { id: "default" } }),
     ]);
 
     const totalRevenue = trips.reduce((s, t) => s + t.totalRevenue, 0);
@@ -49,11 +66,28 @@ export async function GET() {
         id: t.id,
         clientId: t.client.id,
         clientName: t.client.name,
+        clientPhone: t.client.phone,
         jcbName: t.jcb.name,
+        workLocation: t.workLocation,
+        workedHours: t.workedHours,
+        ratePerHour: t.ratePerHour,
         dueAmount: Math.max(0, t.totalRevenue - t.paidAmount),
         dueDate: t.dueDate,
         date: t.date,
       }));
+
+    const serviceAlerts = jcbs.flatMap((j) =>
+      evaluateJcbServices(j)
+        .filter((s) => s.status !== "OK")
+        .map((s) => ({
+          jcbId: j.id,
+          jcbName: j.name,
+          interval: s.interval,
+          title: s.title,
+          hoursRemaining: s.hoursRemaining,
+          status: s.status,
+        }))
+    );
 
     const docAlerts = [
       ...jcbDocs
@@ -107,6 +141,11 @@ export async function GET() {
         dueAlerts,
         docAlerts,
         emiAlerts,
+        serviceAlerts,
+      },
+      settings: {
+        upiId: settings?.upiId ?? null,
+        companyName: settings?.companyName ?? "JCB Fleet Pro",
       },
       recentTrips,
     });

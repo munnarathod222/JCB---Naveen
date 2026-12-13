@@ -19,6 +19,7 @@ import {
   Plus,
   FileText,
   IdCard,
+  BarChart3,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { href: "/trips", label: "Trip Logs", icon: Clock },
   { href: "/payments", label: "Payments & Ledger", icon: ReceiptIndianRupee },
   { href: "/expenses", label: "Expenses", icon: Wallet },
+  { href: "/analytics", label: "ROI & Breakeven", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

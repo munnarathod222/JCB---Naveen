@@ -11,6 +11,7 @@ const updateSettingsSchema = z.object({
   gstNumber: z.string().optional().nullable(),
   defaultHourlyRate: z.coerce.number().min(0),
   docAlertDays: z.coerce.number().int().min(1).max(365),
+  upiId: z.string().optional().nullable(),
 });
 
 export async function GET() {
@@ -47,6 +48,7 @@ export async function PATCH(req: NextRequest) {
         gstNumber: parsed.data.gstNumber || null,
         defaultHourlyRate: parsed.data.defaultHourlyRate,
         docAlertDays: parsed.data.docAlertDays,
+        upiId: parsed.data.upiId || null,
       },
       create: {
         id: "default",
@@ -57,6 +59,7 @@ export async function PATCH(req: NextRequest) {
         gstNumber: parsed.data.gstNumber || null,
         defaultHourlyRate: parsed.data.defaultHourlyRate,
         docAlertDays: parsed.data.docAlertDays,
+        upiId: parsed.data.upiId || null,
       },
     });
     return NextResponse.json(updated);

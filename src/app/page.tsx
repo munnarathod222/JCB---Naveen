@@ -15,8 +15,11 @@ import {
   CheckCircle2,
   Building2,
   Users,
+  Wrench,
+  MessageCircle,
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { buildWhatsAppReminderUrl } from "@/lib/whatsapp";
 
 type DashboardData = {
   kpis: {
@@ -32,7 +35,11 @@ type DashboardData = {
       id: string;
       clientId: string;
       clientName: string;
+      clientPhone: string | null;
       jcbName: string;
+      workLocation: string | null;
+      workedHours: number;
+      ratePerHour: number;
       dueAmount: number;
       dueDate: string | null;
       date: string;
@@ -51,6 +58,18 @@ type DashboardData = {
       emiAmount: number;
       emiDueDay: number;
     }[];
+    serviceAlerts?: {
+      jcbId: string;
+      jcbName: string;
+      interval: number;
+      title: string;
+      hoursRemaining: number;
+      status: "OVERDUE" | "DUE_SOON";
+    }[];
+  };
+  settings?: {
+    upiId: string | null;
+    companyName: string;
   };
   recentTrips: {
     id: string;
@@ -89,9 +108,13 @@ export default function DashboardPage() {
 
   if (!data) return <div className="p-8 text-sm text-slate-500">Failed to load dashboard.</div>;
 
-  const { kpis, alerts, recentTrips } = data;
+  const { kpis, alerts, recentTrips, settings } = data;
+  const serviceAlerts = alerts.serviceAlerts ?? [];
   const totalAlerts =
-    alerts.dueAlerts.length + alerts.docAlerts.length + alerts.emiAlerts.length;
+    alerts.dueAlerts.length +
+    alerts.docAlerts.length +
+    alerts.emiAlerts.length +
+    serviceAlerts.length;
   const collectionRate =
     kpis.totalRevenue > 0
       ? Math.round(((kpis.totalRevenue - kpis.pendingDues) / kpis.totalRevenue) * 100)
@@ -239,24 +262,70 @@ export default function DashboardPage() {
             </div>
           ) : (
             <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-              {alerts.dueAlerts.map((d) => (
+              {alerts.dueAlerts.map((d) => {
+                const origin =
+                  typeof window !== "undefined" ? window.location.origin : "";
+                const waUrl = buildWhatsAppReminderUrl({
+                  phone: d.clientPhone,
+                  clientName: d.clientName,
+                  dueAmount: d.dueAmount,
+                  jcbName: d.jcbName,
+                  tripDate: d.date,
+                  workLocation: d.workLocation,
+                  workedHours: d.workedHours,
+                  ratePerHour: d.ratePerHour,
+                  upiId: settings?.upiId,
+                  companyName: settings?.companyName,
+                  invoiceUrl: origin ? `${origin}/clients/${d.clientId}/invoice` : undefined,
+                });
+                return (
+                  <div
+                    key={d.id}
+                    className="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-red-50/80 border border-red-200/80"
+                  >
+                    <Link href={`/clients/${d.clientId}`} className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-red-900 truncate">
+                        Payment Due: {d.clientName} ({formatCurrency(d.dueAmount)})
+                      </div>
+                      <div className="text-xs text-red-700 truncate">
+                        {d.jcbName} {d.workLocation ? `• ${d.workLocation}` : ""} •{" "}
+                        {formatDate(d.date)}
+                      </div>
+                    </Link>
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0"
+                      title="Send WhatsApp Reminder"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      WhatsApp
+                    </a>
+                  </div>
+                );
+              })}
+
+              {serviceAlerts.map((svc) => (
                 <Link
-                  key={d.id}
-                  href={`/clients/${d.clientId}`}
-                  className="flex items-center justify-between p-3.5 rounded-xl bg-red-50/80 border border-red-200/80 hover:bg-red-100/70 transition-colors"
+                  key={`${svc.jcbId}-${svc.interval}`}
+                  href={`/jcbs/${svc.jcbId}`}
+                  className="flex items-center justify-between p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/80 hover:bg-amber-100/70 transition-colors"
                 >
-                  <div>
-                    <div className="text-sm font-semibold text-red-900">
-                      Payment Due: {d.clientName}
-                    </div>
-                    <div className="text-xs text-red-700">
-                      {d.jcbName} • Trip {formatDate(d.date)}
-                      {d.dueDate ? ` • Due ${formatDate(d.dueDate)}` : ""}
+                  <div className="flex items-center gap-2.5">
+                    <Wrench className="w-4 h-4 text-amber-700 shrink-0" />
+                    <div>
+                      <div className="text-sm font-semibold text-amber-950">
+                        {svc.jcbName} — {svc.interval} hr Service ({svc.title})
+                      </div>
+                      <div className="text-xs text-amber-800">
+                        {svc.status === "OVERDUE"
+                          ? `Overdue by ${Math.abs(svc.hoursRemaining)} hrs`
+                          : `Due in ${svc.hoursRemaining} hrs`}
+                      </div>
                     </div>
                   </div>
-                  <div className="font-bold text-sm text-red-700">
-                    {formatCurrency(d.dueAmount)}
-                  </div>
+                  <ArrowRight className="w-4 h-4 text-amber-700" />
                 </Link>
               ))}
 

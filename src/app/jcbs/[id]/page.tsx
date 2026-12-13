@@ -11,10 +11,12 @@ import {
   Clock,
   Save,
   Eye,
+  Wrench,
 } from "lucide-react";
 import { formatCurrency, formatDate, formatHours, getExpiryStatus } from "@/lib/format";
 import { compressImageFile, formatBytes } from "@/lib/compressImage";
 import { MediaViewerModal, type MediaPreview } from "@/components/MediaViewerModal";
+import { evaluateJcbServices, type ServiceInterval } from "@/lib/serviceAlerts";
 
 type JcbDetail = {
   id: string;
@@ -25,6 +27,9 @@ type JcbDetail = {
   status: string;
   emiAmount: number | null;
   emiDueDay: number | null;
+  lastService250Hrs: number;
+  lastService500Hrs: number;
+  lastService1000Hrs: number;
   images: { id: string; url: string; caption: string | null; createdAt: string }[];
   documents: {
     id: string;
@@ -70,6 +75,7 @@ export default function JcbDetailPage({
   const [docTitle, setDocTitle] = useState("");
   const [docExpiry, setDocExpiry] = useState("");
   const [preview, setPreview] = useState<MediaPreview | null>(null);
+  const [servicingInterval, setServicingInterval] = useState<ServiceInterval | null>(null);
 
   const loadJcb = async () => {
     setLoading(true);
@@ -180,6 +186,25 @@ export default function JcbDetailPage({
   const handleDeleteDoc = async (docId: string) => {
     await fetch(`/api/jcbs/${id}/documents?docId=${docId}`, { method: "DELETE" });
     await loadJcb();
+  };
+
+  const handleMarkServiced = async (interval: ServiceInterval) => {
+    const costStr = prompt(
+      `Mark ${interval} hr service completed at ${jcb?.runningHours ?? 0} hrs?\nEnter maintenance cost (₹) or leave 0:`,
+      "0"
+    );
+    if (costStr === null) return;
+    setServicingInterval(interval);
+    try {
+      await fetch(`/api/jcbs/${id}/service`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interval, cost: Number(costStr || 0) }),
+      });
+      await loadJcb();
+    } finally {
+      setServicingInterval(null);
+    }
   };
 
   const handleDeleteMachine = async () => {
@@ -295,6 +320,77 @@ export default function JcbDetailPage({
           {saving ? "Saving..." : "Update Machine"}
         </button>
       </form>
+
+      {/* HMR Service Triggers (250 / 500 / 1000 hrs) */}
+      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-slate-900 flex items-center gap-2">
+            <Wrench className="w-4 h-4 text-amber-600" />
+            HMR Service Intervals (Cumulative: {formatHours(jcb.runningHours)})
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {evaluateJcbServices(jcb).map((svc) => {
+            const pct = Math.min(100, Math.round((svc.hoursSince / svc.interval) * 100));
+            return (
+              <div
+                key={svc.interval}
+                className={`p-4 rounded-xl border space-y-2.5 ${
+                  svc.status === "OVERDUE"
+                    ? "bg-red-50/70 border-red-200"
+                    : svc.status === "DUE_SOON"
+                    ? "bg-amber-50/70 border-amber-200"
+                    : "bg-slate-50 border-slate-200"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm text-slate-900">
+                    {svc.interval} hr — {svc.title}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                      svc.status === "OVERDUE"
+                        ? "bg-red-100 text-red-700"
+                        : svc.status === "DUE_SOON"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-emerald-100 text-emerald-700"
+                    }`}
+                  >
+                    {svc.status === "OVERDUE"
+                      ? `Overdue by ${Math.abs(svc.hoursRemaining)}h`
+                      : `${svc.hoursRemaining}h left`}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${
+                      svc.status === "OVERDUE"
+                        ? "bg-red-500"
+                        : svc.status === "DUE_SOON"
+                        ? "bg-amber-500"
+                        : "bg-emerald-500"
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-xs text-slate-500">
+                  <span>
+                    {svc.hoursSince} / {svc.interval} hrs used
+                  </span>
+                  <button
+                    type="button"
+                    disabled={servicingInterval === svc.interval}
+                    onClick={() => handleMarkServiced(svc.interval)}
+                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs disabled:opacity-50"
+                  >
+                    {servicingInterval === svc.interval ? "Saving..." : "Mark Serviced"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Images & Truck Docs */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

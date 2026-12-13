@@ -2,13 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, IndianRupee, ArrowRight } from "lucide-react";
+import { AlertTriangle, CheckCircle2, IndianRupee, ArrowRight, MessageCircle } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { buildWhatsAppReminderUrl } from "@/lib/whatsapp";
 
 type DueTrip = {
   id: string;
   date: string;
   dueDate: string | null;
+  workLocation?: string | null;
+  workedHours?: number;
+  ratePerHour?: number;
   totalRevenue: number;
   paidAmount: number;
   paymentStatus: string;
@@ -32,6 +36,10 @@ export default function PaymentsAndLedgerPage() {
   const [tab, setTab] = useState<"dues" | "ledger">("dues");
   const [dueTrips, setDueTrips] = useState<DueTrip[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
+  const [settings, setSettings] = useState<{ upiId: string | null; companyName: string }>({
+    upiId: null,
+    companyName: "JCB Fleet Pro",
+  });
   const [loading, setLoading] = useState(true);
 
   const [payModal, setPayModal] = useState<{
@@ -48,13 +56,26 @@ export default function PaymentsAndLedgerPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pRes, cRes] = await Promise.all([fetch("/api/payments"), fetch("/api/clients")]);
+      const [pRes, cRes, sRes] = await Promise.all([
+        fetch("/api/payments"),
+        fetch("/api/clients"),
+        fetch("/api/settings"),
+      ]);
       if (pRes.ok) {
         const pData = await pRes.json();
         setDueTrips(pData.dueTrips);
       }
       if (cRes.ok) {
         setClients(await cRes.json());
+      }
+      if (sRes.ok) {
+        const sData = await sRes.json();
+        if (sData?.settings) {
+          setSettings({
+            upiId: sData.settings.upiId ?? null,
+            companyName: sData.settings.companyName ?? "JCB Fleet Pro",
+          });
+        }
       }
     } finally {
       setLoading(false);
@@ -227,13 +248,36 @@ export default function PaymentsAndLedgerPage() {
                         </div>
                       </div>
 
-                      <button
-                        onClick={() => openPayModal(t.client.id, t.client.name, due, t.id)}
-                        className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-                      >
-                        <IndianRupee className="w-3.5 h-3.5" />
-                        Collect Payment
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => openPayModal(t.client.id, t.client.name, due, t.id)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                        >
+                          <IndianRupee className="w-3.5 h-3.5" />
+                          Collect
+                        </button>
+                        <a
+                          href={buildWhatsAppReminderUrl({
+                            phone: t.client.phone,
+                            clientName: t.client.name,
+                            dueAmount: due,
+                            jcbName: t.jcb.name,
+                            tripDate: t.date,
+                            workLocation: t.workLocation,
+                            workedHours: t.workedHours,
+                            ratePerHour: t.ratePerHour,
+                            upiId: settings.upiId,
+                            companyName: settings.companyName,
+                            invoiceUrl: `${window.location.origin}/clients/${t.client.id}/invoice`,
+                          })}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          WhatsApp
+                        </a>
+                      </div>
                     </div>
                   );
                 })}
@@ -296,13 +340,39 @@ export default function PaymentsAndLedgerPage() {
                               )}
                             </td>
                             <td className="py-3 px-4">
-                              <button
-                                onClick={() => openPayModal(t.client.id, t.client.name, due, t.id)}
-                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-                              >
-                                <IndianRupee className="w-3 h-3" />
-                                Collect
-                              </button>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() =>
+                                    openPayModal(t.client.id, t.client.name, due, t.id)
+                                  }
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                                >
+                                  <IndianRupee className="w-3 h-3" />
+                                  Collect
+                                </button>
+                                <a
+                                  href={buildWhatsAppReminderUrl({
+                                    phone: t.client.phone,
+                                    clientName: t.client.name,
+                                    dueAmount: due,
+                                    jcbName: t.jcb.name,
+                                    tripDate: t.date,
+                                    workLocation: t.workLocation,
+                                    workedHours: t.workedHours,
+                                    ratePerHour: t.ratePerHour,
+                                    upiId: settings.upiId,
+                                    companyName: settings.companyName,
+                                    invoiceUrl: `${window.location.origin}/clients/${t.client.id}/invoice`,
+                                  })}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                                  title="Send WhatsApp Reminder"
+                                >
+                                  <MessageCircle className="w-3 h-3" />
+                                  WA
+                                </a>
+                              </div>
                             </td>
                           </tr>
                         );
