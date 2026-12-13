@@ -6,8 +6,16 @@ import { Plus, Calculator, UserPlus, Trash2, AlertCircle } from "lucide-react";
 import { formatCurrency, formatDate, formatHours } from "@/lib/format";
 
 type JcbOpt = { id: string; name: string; registrationNumber: string };
-type EmpOpt = { id: string; name: string };
-type ClientOpt = { id: string; name: string; phone: string | null };
+type EmpOpt = { id: string; name: string; assignedJcbId?: string | null };
+type ClientOpt = {
+  id: string;
+  name: string;
+  phone: string | null;
+  creditLimit?: number;
+  advanceBalance?: number;
+  balanceDue?: number;
+  maxOverdueDays?: number;
+};
 
 type TripItem = {
   id: string;
@@ -115,6 +123,21 @@ export default function TripLogsPage() {
     }));
   };
 
+  const selectedClient = clients.find((c) => c.id === form.clientId) || null;
+  const creditExceeded =
+    selectedClient &&
+    (selectedClient.balanceDue ?? 0) >= (selectedClient.creditLimit ?? 50000);
+  const overdueHold =
+    selectedClient && (selectedClient.maxOverdueDays ?? 0) > 15;
+
+  const handleJcbChange = (newJcbId: string) => {
+    const assignedEmp = employees.find((emp) => emp.assignedJcbId === newJcbId);
+    setForm((f) => ({
+      ...f,
+      jcbId: newJcbId,
+      employeeId: assignedEmp ? assignedEmp.id : f.employeeId,
+    }));
+  };
   const calculatedRevenue =
     Math.round(Number(form.workedHours || 0) * Number(form.ratePerHour || 0) * 100) / 100;
 
@@ -411,7 +434,7 @@ export default function TripLogsPage() {
                   <select
                     required
                     value={form.jcbId}
-                    onChange={(e) => setForm({ ...form, jcbId: e.target.value })}
+                    onChange={(e) => handleJcbChange(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   >
                     <option value="">Select JCB</option>
@@ -467,6 +490,28 @@ export default function TripLogsPage() {
                   ))}
                 </select>
               </div>
+
+              {(creditExceeded || overdueHold) && selectedClient && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold">Auto-Hold Warning: {selectedClient.name}</div>
+                    <div>
+                      {creditExceeded &&
+                        `Pending dues (${formatCurrency(selectedClient.balanceDue)}) reached credit limit (${formatCurrency(selectedClient.creditLimit)}). `}
+                      {overdueHold &&
+                        `Invoice overdue by ${selectedClient.maxOverdueDays} days (>15 days).`}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {selectedClient && (selectedClient.advanceBalance ?? 0) > 0 && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                  <strong>Advance Wallet:</strong>{" "}
+                  {formatCurrency(selectedClient.advanceBalance)} available — will auto-apply to this trip.
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">

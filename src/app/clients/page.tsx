@@ -21,6 +21,8 @@ type ClientItem = {
   phone: string | null;
   address: string | null;
   gstNumber: string | null;
+  creditLimit: number;
+  advanceBalance: number;
   totalBilled: number;
   totalPaid: number;
   balanceDue: number;
@@ -42,6 +44,7 @@ export default function ClientsPage() {
     phone: "",
     address: "",
     gstNumber: "",
+    creditLimit: "50000",
   });
 
   const loadClients = async () => {
@@ -74,7 +77,7 @@ export default function ClientsPage() {
         return;
       }
       setShowAdd(false);
-      setForm({ name: "", companyName: "", phone: "", address: "", gstNumber: "" });
+      setForm({ name: "", companyName: "", phone: "", address: "", gstNumber: "", creditLimit: "50000" });
       await loadClients();
     } finally {
       setSaving(false);
@@ -224,6 +227,11 @@ export default function ClientsPage() {
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                 <span className="text-xs text-slate-500">
                   {c.tripCount} trip{c.tripCount === 1 ? "" : "s"}
+                  {c.advanceBalance > 0 && (
+                    <span className="ml-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold text-[11px]">
+                      Wallet: {formatCurrency(c.advanceBalance)}
+                    </span>
+                  )}
                   {c.dueTripsCount > 0 && (
                     <span className="ml-1.5 px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold text-[11px]">
                       {c.dueTripsCount} due
@@ -294,16 +302,30 @@ export default function ClientsPage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  GST Number (Optional)
-                </label>
-                <input
-                  value={form.gstNumber}
-                  onChange={(e) => setForm({ ...form, gstNumber: e.target.value })}
-                  placeholder="27AAAAA0000A1Z5"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    GST Number (Optional)
+                  </label>
+                  <input
+                    value={form.gstNumber}
+                    onChange={(e) => setForm({ ...form, gstNumber: e.target.value })}
+                    placeholder="27AAAAA0000A1Z5"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Credit Limit (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.creditLimit}
+                    onChange={(e) => setForm({ ...form, creditLimit: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-3">
                 <button

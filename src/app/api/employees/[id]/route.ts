@@ -9,6 +9,7 @@ const updateSchema = z.object({
   salaryType: z.enum(["MONTHLY", "DAILY"]).optional(),
   baseSalary: z.coerce.number().min(0).optional(),
   status: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  assignedJcbId: z.string().optional().nullable(),
 });
 
 export async function GET(
@@ -20,6 +21,7 @@ export async function GET(
     const employee = await prisma.employee.findUnique({
       where: { id },
       include: {
+        assignedJcb: { select: { id: true, name: true, registrationNumber: true } },
         documents: { orderBy: { expiryDate: "asc" } },
         attendances: { orderBy: { date: "desc" }, take: 31 },
         payrolls: { orderBy: { month: "desc" } },

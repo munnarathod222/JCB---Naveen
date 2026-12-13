@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, IndianRupee } from "lucide-react";
+import { ArrowLeft, IndianRupee, Printer } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 
 type LedgerData = {
@@ -12,11 +12,15 @@ type LedgerData = {
     companyName: string | null;
     phone: string | null;
     address: string | null;
+    creditLimit: number;
+    advanceBalance: number;
   };
   summary: {
     totalBilled: number;
     totalPaid: number;
     balanceDue: number;
+    advanceBalance: number;
+    creditLimit: number;
   };
   ledger: {
     id: string;
@@ -103,18 +107,25 @@ export default function ClientLedgerPage({
             </p>
           </div>
         </div>
-        {data.summary.balanceDue > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/clients/${id}/invoice`}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm"
+          >
+            <Printer className="w-4 h-4" />
+            Statement PDF
+          </Link>
           <button
             onClick={() => setShowPay(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer"
           >
             <IndianRupee className="w-4 h-4" />
-            Record Payment
+            Record Payment / Advance
           </button>
-        )}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-xl p-4">
           <div className="text-xs text-slate-500">Total Billed</div>
           <div className="text-xl font-bold text-slate-900 mt-1">
@@ -135,6 +146,12 @@ export default function ClientLedgerPage({
             }`}
           >
             {formatCurrency(data.summary.balanceDue)}
+          </div>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="text-xs text-slate-500">Advance Wallet</div>
+          <div className="text-xl font-bold text-amber-700 mt-1">
+            {formatCurrency(data.summary.advanceBalance)}
           </div>
         </div>
       </div>

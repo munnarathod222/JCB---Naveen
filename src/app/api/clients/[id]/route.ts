@@ -73,11 +73,15 @@ export async function GET(
         phone: client.phone,
         address: client.address,
         gstNumber: client.gstNumber,
+        creditLimit: client.creditLimit,
+        advanceBalance: client.advanceBalance,
       },
       summary: {
         totalBilled,
         totalPaid,
         balanceDue: Math.max(0, totalBilled - totalPaid),
+        advanceBalance: client.advanceBalance,
+        creditLimit: client.creditLimit,
       },
       tripLogs: client.tripLogs,
       payments: client.payments,
@@ -104,6 +108,7 @@ export async function PATCH(
         phone: body.phone ?? null,
         address: body.address ?? null,
         gstNumber: body.gstNumber ?? null,
+        ...(body.creditLimit !== undefined ? { creditLimit: Number(body.creditLimit) } : {}),
       },
     });
     return NextResponse.json(updated);

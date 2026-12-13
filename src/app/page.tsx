@@ -263,8 +263,6 @@ export default function DashboardPage() {
           ) : (
             <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
               {alerts.dueAlerts.map((d) => {
-                const origin =
-                  typeof window !== "undefined" ? window.location.origin : "";
                 const waUrl = buildWhatsAppReminderUrl({
                   phone: d.clientPhone,
                   clientName: d.clientName,
@@ -276,7 +274,6 @@ export default function DashboardPage() {
                   ratePerHour: d.ratePerHour,
                   upiId: settings?.upiId,
                   companyName: settings?.companyName,
-                  invoiceUrl: origin ? `${origin}/clients/${d.clientId}/invoice` : undefined,
                 });
                 return (
                   <div

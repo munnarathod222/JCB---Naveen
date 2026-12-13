@@ -16,6 +16,7 @@ type EmployeeDetail = {
   salaryType: string;
   baseSalary: number;
   status: string;
+  assignedJcbId: string | null;
   documents: {
     id: string;
     docType: string;
@@ -46,6 +47,8 @@ export default function EmployeeDetailPage({
   const [salaryType, setSalaryType] = useState("MONTHLY");
   const [baseSalary, setBaseSalary] = useState("");
   const [status, setStatus] = useState("ACTIVE");
+  const [assignedJcbId, setAssignedJcbId] = useState("");
+  const [jcbs, setJcbs] = useState<{ id: string; name: string; registrationNumber: string }[]>([]);
 
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [docType, setDocType] = useState("DRIVING_LICENSE");
@@ -56,7 +59,11 @@ export default function EmployeeDetailPage({
   const loadEmployee = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/employees/${id}`);
+      const [res, jRes] = await Promise.all([
+        fetch(`/api/employees/${id}`),
+        fetch("/api/jcbs"),
+      ]);
+      if (jRes.ok) setJcbs(await jRes.json());
       if (res.ok) {
         const data: EmployeeDetail = await res.json();
         setEmp(data);
@@ -64,6 +71,7 @@ export default function EmployeeDetailPage({
         setSalaryType(data.salaryType);
         setBaseSalary(String(data.baseSalary));
         setStatus(data.status);
+        setAssignedJcbId(data.assignedJcbId ?? "");
       }
     } finally {
       setLoading(false);
@@ -86,6 +94,7 @@ export default function EmployeeDetailPage({
           salaryType,
           baseSalary: Number(baseSalary || 0),
           status,
+          assignedJcbId: assignedJcbId || null,
         }),
       });
       await loadEmployee();
@@ -206,6 +215,21 @@ export default function EmployeeDetailPage({
           >
             <option value="ACTIVE">ACTIVE</option>
             <option value="INACTIVE">INACTIVE</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-slate-600 mb-1">Assigned JCB</label>
+          <select
+            value={assignedJcbId}
+            onChange={(e) => setAssignedJcbId(e.target.value)}
+            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+          >
+            <option value="">Not assigned</option>
+            {jcbs.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.name}
+              </option>
+            ))}
           </select>
         </div>
         <button

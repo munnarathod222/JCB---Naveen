@@ -18,6 +18,7 @@ type InvoiceData = {
     totalBilled: number;
     totalPaid: number;
     balanceDue: number;
+    advanceBalance?: number;
   };
   tripLogs: {
     id: string;
@@ -161,6 +162,11 @@ export default function ClientInvoicePage({
             <div className="text-emerald-700">
               Total Paid: <strong>{formatCurrency(data.summary.totalPaid)}</strong>
             </div>
+            {(data.summary.advanceBalance ?? 0) > 0 && (
+              <div className="text-amber-700">
+                Advance Wallet: <strong>{formatCurrency(data.summary.advanceBalance)}</strong>
+              </div>
+            )}
             <div className="text-base font-bold text-red-600">
               Balance Due: {formatCurrency(data.summary.balanceDue)}
             </div>

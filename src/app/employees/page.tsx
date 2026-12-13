@@ -10,6 +10,7 @@ import {
   FileWarning,
   ArrowRight,
   Phone,
+  Truck,
 } from "lucide-react";
 import { formatCurrency, getExpiryStatus } from "@/lib/format";
 
@@ -21,12 +22,14 @@ type EmployeeItem = {
   salaryType: string;
   baseSalary: number;
   status: string;
+  assignedJcb: { id: string; name: string; registrationNumber: string } | null;
   documents: { id: string; docType: string; expiryDate: string | null }[];
   _count: { tripLogs: number; attendances: number };
 };
 
 export default function EmployeesPage() {
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
+  const [jcbs, setJcbs] = useState<{ id: string; name: string; registrationNumber: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -38,13 +41,15 @@ export default function EmployeesPage() {
     role: "OPERATOR",
     salaryType: "MONTHLY",
     baseSalary: "",
+    assignedJcbId: "",
   });
 
   const loadEmployees = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/employees");
-      if (res.ok) setEmployees(await res.json());
+      const [eRes, jRes] = await Promise.all([fetch("/api/employees"), fetch("/api/jcbs")]);
+      if (eRes.ok) setEmployees(await eRes.json());
+      if (jRes.ok) setJcbs(await jRes.json());
     } finally {
       setLoading(false);
     }
@@ -68,6 +73,7 @@ export default function EmployeesPage() {
           role: form.role,
           salaryType: form.salaryType,
           baseSalary: Number(form.baseSalary || 0),
+          assignedJcbId: form.assignedJcbId || null,
         }),
       });
       const data = await res.json();
@@ -76,7 +82,14 @@ export default function EmployeesPage() {
         return;
       }
       setShowAdd(false);
-      setForm({ name: "", phone: "", role: "OPERATOR", salaryType: "MONTHLY", baseSalary: "" });
+      setForm({
+        name: "",
+        phone: "",
+        role: "OPERATOR",
+        salaryType: "MONTHLY",
+        baseSalary: "",
+        assignedJcbId: "",
+      });
       await loadEmployees();
     } finally {
       setSaving(false);
@@ -165,6 +178,11 @@ export default function EmployeesPage() {
                     {emp.phone && (
                       <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                         <Phone className="w-3 h-3" /> {emp.phone}
+                      </p>
+                    )}
+                    {emp.assignedJcb && (
+                      <p className="text-xs text-amber-700 font-medium mt-1 flex items-center gap-1">
+                        <Truck className="w-3 h-3" /> {emp.assignedJcb.name}
                       </p>
                     )}
                   </div>
@@ -259,6 +277,23 @@ export default function EmployeesPage() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Assign to JCB (Optional)
+                </label>
+                <select
+                  value={form.assignedJcbId}
+                  onChange={(e) => setForm({ ...form, assignedJcbId: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                >
+                  <option value="">Not assigned</option>
+                  {jcbs.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.name} ({j.registrationNumber})
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="flex justify-end gap-2 pt-3">
                 <button

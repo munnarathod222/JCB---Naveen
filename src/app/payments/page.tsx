@@ -268,7 +268,6 @@ export default function PaymentsAndLedgerPage() {
                             ratePerHour: t.ratePerHour,
                             upiId: settings.upiId,
                             companyName: settings.companyName,
-                            invoiceUrl: `${window.location.origin}/clients/${t.client.id}/invoice`,
                           })}
                           target="_blank"
                           rel="noreferrer"
@@ -362,7 +361,6 @@ export default function PaymentsAndLedgerPage() {
                                     ratePerHour: t.ratePerHour,
                                     upiId: settings.upiId,
                                     companyName: settings.companyName,
-                                    invoiceUrl: `${window.location.origin}/clients/${t.client.id}/invoice`,
                                   })}
                                   target="_blank"
                                   rel="noreferrer"

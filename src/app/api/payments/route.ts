@@ -105,6 +105,14 @@ export async function POST(req: NextRequest) {
         remaining = Math.round((remaining - allocate) * 100) / 100;
       }
 
+      // Any surplus beyond unpaid trips goes into the client's Advance Retainer Wallet
+      if (remaining > 0.01) {
+        await tx.client.update({
+          where: { id: d.clientId },
+          data: { advanceBalance: { increment: remaining } },
+        });
+      }
+
       return created;
     });
 

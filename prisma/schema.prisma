@@ -31,6 +31,7 @@ model Jcb {
   documents          JcbDocument[]
   tripLogs           TripLog[]
   expenses           Expense[]
+  assignedEmployees  Employee[]    @relation("AssignedJcb")
 }
 
 model JcbImage {
@@ -63,11 +64,13 @@ model Employee {
   role        String   @default("OPERATOR") // OPERATOR, HELPER, MANAGER
   salaryType  String   @default("MONTHLY") // MONTHLY, DAILY
   baseSalary  Float    @default(0)
-  joiningDate DateTime @default(now())
-  status      String   @default("ACTIVE") // ACTIVE, INACTIVE
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  joiningDate   DateTime @default(now())
+  status        String   @default("ACTIVE") // ACTIVE, INACTIVE
+  assignedJcbId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
+  assignedJcb Jcb?               @relation("AssignedJcb", fields: [assignedJcbId], references: [id], onDelete: SetNull)
   documents   EmployeeDocument[]
   attendances Attendance[]
   payrolls    Payroll[]
@@ -124,9 +127,11 @@ model Client {
   name        String
   companyName String?
   phone       String?
-  address     String?
-  gstNumber   String?
-  createdAt   DateTime @default(now())
+  address        String?
+  gstNumber      String?
+  creditLimit    Float    @default(50000)
+  advanceBalance Float    @default(0)
+  createdAt      DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   tripLogs TripLog[]

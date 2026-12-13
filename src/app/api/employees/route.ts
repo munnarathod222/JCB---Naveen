@@ -10,12 +10,14 @@ const createEmployeeSchema = z.object({
   baseSalary: z.coerce.number().min(0).default(0),
   joiningDate: z.string().optional().nullable(),
   status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
+  assignedJcbId: z.string().optional().nullable(),
 });
 
 export async function GET() {
   try {
     const employees = await prisma.employee.findMany({
       include: {
+        assignedJcb: { select: { id: true, name: true, registrationNumber: true } },
         documents: { orderBy: { expiryDate: "asc" } },
         _count: { select: { tripLogs: true, attendances: true } },
       },
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
         baseSalary: parsed.data.baseSalary,
         joiningDate: parsed.data.joiningDate ? new Date(parsed.data.joiningDate) : new Date(),
         status: parsed.data.status,
+        assignedJcbId: parsed.data.assignedJcbId || null,
       },
     });
     return NextResponse.json(employee, { status: 201 });

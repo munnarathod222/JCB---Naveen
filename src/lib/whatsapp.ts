@@ -11,7 +11,6 @@ export function buildWhatsAppReminderUrl(params: {
   ratePerHour?: number;
   upiId?: string | null;
   companyName?: string | null;
-  invoiceUrl?: string;
 }): string {
   const digits = (params.phone ?? "").replace(/\D/g, "");
   const normalizedPhone =
@@ -23,24 +22,20 @@ export function buildWhatsAppReminderUrl(params: {
     "",
   ];
 
-  if (params.jcbName) lines.push(`• Machine: ${params.jcbName}`);
-  if (params.tripDate) lines.push(`• Date: ${formatDate(params.tripDate)}`);
-  if (params.workLocation) lines.push(`• Work Place: ${params.workLocation}`);
+  if (params.jcbName) lines.push(`- Machine: ${params.jcbName}`);
+  if (params.tripDate) lines.push(`- Date: ${formatDate(params.tripDate)}`);
+  if (params.workLocation) lines.push(`- Work Place: ${params.workLocation}`);
   if (params.workedHours && params.ratePerHour) {
-    lines.push(`• Work: ${params.workedHours} hrs × ${formatCurrency(params.ratePerHour)}/hr`);
+    lines.push(`- Work: ${params.workedHours} hrs x ${formatCurrency(params.ratePerHour)}/hr`);
   }
 
-  lines.push(`• *Balance Due: ${formatCurrency(params.dueAmount)}*`);
-
-  if (params.invoiceUrl) {
-    lines.push("", `📄 Invoice / Statement: ${params.invoiceUrl}`);
-  }
+  lines.push(`- *Balance Due: ${formatCurrency(params.dueAmount)}*`);
 
   if (params.upiId) {
     const pn = encodeURIComponent(params.companyName || "JCB Fleet Pro");
     const am = params.dueAmount.toFixed(2);
     const upiLink = `upi://pay?pa=${encodeURIComponent(params.upiId)}&pn=${pn}&am=${am}&cu=INR`;
-    lines.push("", `💳 Pay via UPI (${params.upiId}):`, upiLink);
+    lines.push("", `Pay via UPI (${params.upiId}):`, upiLink);
   }
 
   lines.push("", "Thank you!");

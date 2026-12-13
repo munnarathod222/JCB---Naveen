@@ -70,6 +70,29 @@ export async function POST(req: NextRequest) {
         : 0;
 
     const result = await prisma.$transaction(async (tx) => {
+      // Check if client has an Advance Retainer Wallet balance to auto-apply
+      const client = await tx.client.findUnique({ where: { id: d.clientId } });
+      let walletUsed = 0;
+      let finalPaidAmount = paidAmount;
+      let finalStatus = d.paymentStatus;
+
+      if (client && client.advanceBalance > 0 && finalPaidAmount < totalRevenue) {
+        const needed = Math.max(0, totalRevenue - finalPaidAmount);
+        walletUsed = Math.min(client.advanceBalance, needed);
+        finalPaidAmount = Math.round((finalPaidAmount + walletUsed) * 100) / 100;
+        finalStatus =
+          finalPaidAmount >= totalRevenue - 0.01
+            ? "PAID"
+            : finalPaidAmount > 0
+            ? "PARTIAL"
+            : "DUE";
+
+        await tx.client.update({
+          where: { id: d.clientId },
+          data: { advanceBalance: { decrement: walletUsed } },
+        });
+      }
+
       const trip = await tx.tripLog.create({
         data: {
           jcbId: d.jcbId,
@@ -83,8 +106,8 @@ export async function POST(req: NextRequest) {
           ratePerHour: d.ratePerHour,
           totalRevenue,
           driverBhatta: d.driverBhatta,
-          paymentStatus: d.paymentStatus,
-          paidAmount,
+          paymentStatus: finalStatus,
+          paidAmount: finalPaidAmount,
           dueDate: d.dueDate ? new Date(d.dueDate) : null,
           notes: d.notes || null,
         },

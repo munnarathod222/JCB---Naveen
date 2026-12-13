@@ -8,6 +8,7 @@ const createClientSchema = z.object({
   phone: z.string().optional().nullable(),
   address: z.string().optional().nullable(),
   gstNumber: z.string().optional().nullable(),
+  creditLimit: z.coerce.number().min(0).default(50000),
 });
 
 export async function GET() {
@@ -15,7 +16,13 @@ export async function GET() {
     const clients = await prisma.client.findMany({
       include: {
         tripLogs: {
-          select: { totalRevenue: true, paidAmount: true, paymentStatus: true },
+          select: {
+            totalRevenue: true,
+            paidAmount: true,
+            paymentStatus: true,
+            date: true,
+            dueDate: true,
+          },
         },
         payments: {
           select: { amount: true },
@@ -24,11 +31,21 @@ export async function GET() {
       orderBy: { name: "asc" },
     });
 
+    const nowMs = Date.now();
     const enriched = clients.map((c) => {
       const totalBilled = c.tripLogs.reduce((s, t) => s + t.totalRevenue, 0);
       const totalPaid = c.tripLogs.reduce((s, t) => s + t.paidAmount, 0);
       const balanceDue = Math.max(0, totalBilled - totalPaid);
-      const dueTripsCount = c.tripLogs.filter((t) => t.paymentStatus !== "PAID").length;
+      const unpaidTrips = c.tripLogs.filter((t) => t.paymentStatus !== "PAID");
+      const dueTripsCount = unpaidTrips.length;
+
+      let maxOverdueDays = 0;
+      for (const t of unpaidTrips) {
+        const refDate = t.dueDate ? new Date(t.dueDate).getTime() : new Date(t.date).getTime();
+        const days = Math.floor((nowMs - refDate) / (1000 * 60 * 60 * 24));
+        if (days > maxOverdueDays) maxOverdueDays = days;
+      }
+
       return {
         id: c.id,
         name: c.name,
@@ -36,10 +53,13 @@ export async function GET() {
         phone: c.phone,
         address: c.address,
         gstNumber: c.gstNumber,
+        creditLimit: c.creditLimit,
+        advanceBalance: c.advanceBalance,
         totalBilled,
         totalPaid,
         balanceDue,
         dueTripsCount,
+        maxOverdueDays,
         tripCount: c.tripLogs.length,
       };
     });
@@ -68,6 +88,7 @@ export async function POST(req: NextRequest) {
         phone: parsed.data.phone || null,
         address: parsed.data.address || null,
         gstNumber: parsed.data.gstNumber || null,
+        creditLimit: parsed.data.creditLimit,
       },
     });
     return NextResponse.json(client, { status: 201 });
