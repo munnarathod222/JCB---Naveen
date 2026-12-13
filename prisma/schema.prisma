@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Jcb {
+  id                 String        @id @default(cuid())
+  name               String
+  registrationNumber String        @unique
+  model              String?
+  runningHours       Float         @default(0)
+  status             String        @default("ACTIVE") // ACTIVE, MAINTENANCE, INACTIVE
+  emiAmount          Float?
+  emiDueDay          Int?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  images             JcbImage[]
+  documents          JcbDocument[]
+  tripLogs           TripLog[]
+  expenses           Expense[]
+}
+
+model JcbImage {
+  id        String   @id @default(cuid())
+  jcbId     String
+  url       String
+  caption   String?
+  createdAt DateTime @default(now())
+
+  jcb Jcb @relation(fields: [jcbId], references: [id], onDelete: Cascade)
+}
+
+model JcbDocument {
+  id         String    @id @default(cuid())
+  jcbId      String
+  docType    String    // RC, INSURANCE, FITNESS, PERMIT, PUC, OTHER
+  title      String?
+  fileUrl    String
+  expiryDate DateTime?
+  notes      String?
+  createdAt  DateTime  @default(now())
+
+  jcb Jcb @relation(fields: [jcbId], references: [id], onDelete: Cascade)
+}
+
+model Employee {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String?
+  role        String   @default("OPERATOR") // OPERATOR, HELPER, MANAGER
+  salaryType  String   @default("MONTHLY") // MONTHLY, DAILY
+  baseSalary  Float    @default(0)
+  joiningDate DateTime @default(now())
+  status      String   @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  documents   EmployeeDocument[]
+  attendances Attendance[]
+  payrolls    Payroll[]
+  tripLogs    TripLog[]
+  expenses    Expense[]
+}
+
+model EmployeeDocument {
+  id         String    @id @default(cuid())
+  employeeId String
+  docType    String    // AADHAAR, DRIVING_LICENSE, PAN, OTHER
+  title      String?
+  fileUrl    String
+  expiryDate DateTime?
+  createdAt  DateTime  @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+model Attendance {
+  id            String   @id @default(cuid())
+  employeeId    String
+  date          DateTime
+  status        String   @default("PRESENT") // PRESENT, ABSENT, HALF_DAY, LEAVE
+  overtimeHours Float    @default(0)
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, date])
+}
+
+model Payroll {
+  id                String    @id @default(cuid())
+  employeeId        String
+  month             String    // YYYY-MM
+  daysWorked        Float     @default(0)
+  basePay           Float     @default(0)
+  bhattaFromClients Float     @default(0) // Informational only; paid directly by client
+  advancesDeducted  Float     @default(0)
+  netPayable        Float     @default(0) // basePay - advancesDeducted
+  status            String    @default("PENDING") // PENDING, PAID
+  paidAt            DateTime?
+  createdAt         DateTime  @default(now())
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, month])
+}
+
+model Client {
+  id          String   @id @default(cuid())
+  name        String
+  companyName String?
+  phone       String?
+  address     String?
+  gstNumber   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tripLogs TripLog[]
+  payments Payment[]
+}
+
+model TripLog {
+  id            String    @id @default(cuid())
+  jcbId         String
+  employeeId    String?
+  clientId      String
+  date          DateTime  @default(now())
+  startReading  Float?
+  endReading    Float?
+  workedHours   Float
+  ratePerHour   Float
+  totalRevenue  Float     // workedHours * ratePerHour
+  driverBhatta  Float     @default(0) // Paid directly by client
+  paymentStatus String    @default("DUE") // PAID, PARTIAL, DUE
+  paidAmount    Float     @default(0)
+  dueDate       DateTime?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  jcb         Jcb                 @relation(fields: [jcbId], references: [id], onDelete: Cascade)
+  employee    Employee?           @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  allocations PaymentAllocation[]
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  clientId    String
+  amount      Float
+  date        DateTime @default(now())
+  mode        String   @default("CASH") // CASH, UPI, BANK_TRANSFER, CHEQUE
+  referenceNo String?
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  client      Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  allocations PaymentAllocation[]
+}
+
+model PaymentAllocation {
+  id        String @id @default(cuid())
+  paymentId String
+  tripLogId String
+  amount    Float
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  tripLog TripLog @relation(fields: [tripLogId], references: [id], onDelete: Cascade)
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  category    String   // REGULAR, DRIVER, EMI
+  subcategory String   // FUEL, MAINTENANCE, MISCELLANEOUS, OTHER, DRIVER_ADVANCE, DRIVER_SALARY, TRUCK_EMI
+  amount      Float
+  date        DateTime @default(now())
+  jcbId       String?
+  employeeId  String?
+  description String?
+  receiptUrl  String?
+  createdAt   DateTime @default(now())
+
+  jcb      Jcb?      @relation(fields: [jcbId], references: [id], onDelete: SetNull)
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("OWNER")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model AppSetting {
+  id                String   @id @default("default")
+  companyName       String   @default("JCB Fleet Pro")
+  ownerName         String   @default("Fleet Owner")
+  phone             String?
+  address           String?
+  gstNumber         String?
+  defaultHourlyRate Float    @default(1200)
+  docAlertDays      Int      @default(30)
+  updatedAt         DateTime @updatedAt
+}
+
+model MediaFile {
+  id        String   @id @default(cuid())
+  filename  String
+  mimeType  String
+  size      Int
+  data      String   // Base64 encoded file content for persistent DB storage
+  createdAt DateTime @default(now())
+}
