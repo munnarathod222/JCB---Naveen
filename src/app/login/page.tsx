@@ -4,7 +4,7 @@ import { useState } from "react";
 import { HardHat, Lock, User, ArrowRight } from "lucide-react";
 
 export default function LoginPage() {
-  const [username, setUsername] = useState("admin");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -62,7 +62,8 @@ export default function LoginPage() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin"
+                placeholder="Enter username"
+                autoComplete="username"
                 className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl text-sm"
               />
             </div>
@@ -80,6 +81,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter password"
+                autoComplete="current-password"
                 className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl text-sm"
               />
             </div>
@@ -94,11 +96,6 @@ export default function LoginPage() {
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
-
-        <div className="pt-4 border-t border-slate-100 text-center text-xs text-slate-400">
-          Default login: <code className="text-slate-600 font-semibold">admin</code> /{" "}
-          <code className="text-slate-600 font-semibold">admin123</code> (change in Settings)
-        </div>
       </div>
     </div>
   );
