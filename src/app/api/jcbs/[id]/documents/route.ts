@@ -38,6 +38,43 @@ export async function POST(
   }
 }
 
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const patchSchema = z.object({
+      docId: z.string().min(1),
+      jcbId: z.string().min(1).optional(),
+      docType: z.enum(["RC", "INSURANCE", "FITNESS", "PERMIT", "PUC", "OTHER"]).optional(),
+      title: z.string().optional().nullable(),
+      fileUrl: z.string().min(1).optional(),
+      expiryDate: z.string().optional().nullable(),
+      notes: z.string().optional().nullable(),
+    });
+    const parsed = patchSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid update data" }, { status: 400 });
+    }
+    const { docId, jcbId, docType, title, fileUrl, expiryDate, notes } = parsed.data;
+    const updated = await prisma.jcbDocument.update({
+      where: { id: docId },
+      data: {
+        ...(jcbId !== undefined ? { jcbId } : {}),
+        ...(docType !== undefined ? { docType } : {}),
+        ...(title !== undefined ? { title: title || null } : {}),
+        ...(fileUrl !== undefined ? { fileUrl } : {}),
+        ...(expiryDate !== undefined
+          ? { expiryDate: expiryDate ? new Date(expiryDate) : null }
+          : {}),
+        ...(notes !== undefined ? { notes: notes || null } : {}),
+      },
+    });
+    return NextResponse.json(updated);
+  } catch (err) {
+    console.error("PATCH /api/jcbs/[id]/documents error:", err);
+    return NextResponse.json({ error: "Failed to update document" }, { status: 500 });
+  }
+}
+
 export async function DELETE(req: NextRequest) {
   try {
     const docId = req.nextUrl.searchParams.get("docId");
