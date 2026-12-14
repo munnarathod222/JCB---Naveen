@@ -22,6 +22,7 @@ import {
   Receipt,
   Banknote,
   IndianRupee,
+  PieChart,
 } from "lucide-react";
 import { QuickActionDrawers, type QuickDrawerType } from "@/components/QuickActionDrawers";
 
@@ -36,6 +37,7 @@ const NAV_ITEMS = [
   { href: "/payments", label: "Payments & Ledger", icon: ReceiptIndianRupee },
   { href: "/expenses", label: "Expenses", icon: Wallet },
   { href: "/analytics", label: "ROI & Breakeven", icon: BarChart3 },
+  { href: "/analysis", label: "Business Analysis", icon: PieChart },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 

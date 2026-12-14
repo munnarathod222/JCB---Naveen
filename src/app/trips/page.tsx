@@ -25,6 +25,8 @@ type TripItem = {
   ratePerHour: number;
   totalRevenue: number;
   driverBhatta: number;
+  brokerName?: string | null;
+  brokerCommission?: number;
   paymentStatus: string;
   paidAmount: number;
   dueDate: string | null;
@@ -58,6 +60,8 @@ export default function TripLogsPage() {
     workedHours: "",
     ratePerHour: "1200",
     driverBhatta: "0",
+    brokerName: "",
+    brokerCommission: "0",
     paymentStatus: "DUE",
     paidAmount: "0",
     dueDate: "",
@@ -157,6 +161,8 @@ export default function TripLogsPage() {
           workedHours: Number(form.workedHours),
           ratePerHour: Number(form.ratePerHour),
           driverBhatta: Number(form.driverBhatta || 0),
+          brokerName: form.brokerName || null,
+          brokerCommission: Number(form.brokerCommission || 0),
           paidAmount: Number(form.paidAmount || 0),
           dueDate: form.dueDate || null,
         }),
@@ -174,6 +180,8 @@ export default function TripLogsPage() {
         endReading: "",
         workedHours: "",
         driverBhatta: "0",
+        brokerName: "",
+        brokerCommission: "0",
         paymentStatus: "DUE",
         paidAmount: "0",
         dueDate: "",
@@ -312,7 +320,11 @@ export default function TripLogsPage() {
                     </div>
 
                     <div className="flex items-center justify-between pt-1 text-xs">
-                      <span className="text-slate-500">{formatDate(t.date)}</span>
+                      <span className="text-slate-500">
+                        {formatDate(t.date)}
+                        {(t.brokerCommission ?? 0) > 0 &&
+                          ` • Broker: ${t.brokerName || "Yes"} (${formatCurrency(t.brokerCommission)})`}
+                      </span>
                       <div className="flex items-center gap-3">
                         {due > 0 && (
                           <span className="font-semibold text-red-600">
@@ -385,7 +397,13 @@ export default function TripLogsPage() {
                             )}
                           </td>
                           <td className="py-3 px-4 text-slate-600">
-                            {formatCurrency(t.driverBhatta)}
+                            <div>{formatCurrency(t.driverBhatta)}</div>
+                            {(t.brokerCommission ?? 0) > 0 && (
+                              <div className="text-[11px] text-indigo-700">
+                                Broker: {t.brokerName ? `${t.brokerName} ` : ""}
+                                ({formatCurrency(t.brokerCommission)})
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4">
                             <span
@@ -618,11 +636,38 @@ export default function TripLogsPage() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Broker Name (Optional)
+                  </label>
+                  <input
+                    value={form.brokerName}
+                    onChange={(e) => setForm({ ...form, brokerName: e.target.value })}
+                    placeholder="Who gave this work"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Broker Commission (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={form.brokerCommission}
+                    onChange={(e) => setForm({ ...form, brokerCommission: e.target.value })}
+                    title="Tracked as cost; NOT added to client freight revenue"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+              </div>
+
               {/* Live Revenue Calculator */}
               <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-medium text-amber-900">
                   <Calculator className="w-4 h-4 text-amber-700" />
-                  <span>Calculated Revenue (Bhatta paid by client)</span>
+                  <span>Freight Revenue Only (excludes bhatta &amp; commission)</span>
                 </div>
                 <div className="text-lg font-bold text-slate-900">
                   {formatCurrency(calculatedRevenue)}

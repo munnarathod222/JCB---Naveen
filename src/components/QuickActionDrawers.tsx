@@ -63,6 +63,8 @@ export function QuickActionDrawers({
     workedHours: "",
     ratePerHour: "1200",
     driverBhatta: "0",
+    brokerName: "",
+    brokerCommission: "0",
     paymentStatus: "DUE",
     notes: "",
   });
@@ -191,6 +193,8 @@ export function QuickActionDrawers({
           workedHours: Number(tripForm.workedHours),
           ratePerHour: Number(tripForm.ratePerHour),
           driverBhatta: Number(tripForm.driverBhatta || 0),
+          brokerName: tripForm.brokerName || null,
+          brokerCommission: Number(tripForm.brokerCommission || 0),
         }),
       });
       const data = await res.json();
@@ -198,7 +202,15 @@ export function QuickActionDrawers({
         setError(data.error || "Failed to log trip");
         return;
       }
-      setTripForm((f) => ({ ...f, workedHours: "", startReading: "", endReading: "", notes: "" }));
+      setTripForm((f) => ({
+        ...f,
+        workedHours: "",
+        startReading: "",
+        endReading: "",
+        brokerName: "",
+        brokerCommission: "0",
+        notes: "",
+      }));
       notifySuccess();
     } finally {
       setSaving(false);
@@ -527,9 +539,37 @@ export function QuickActionDrawers({
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Broker Name (Optional)
+                  </label>
+                  <input
+                    value={tripForm.brokerName}
+                    onChange={(e) => setTripForm({ ...tripForm, brokerName: e.target.value })}
+                    placeholder="Who gave work"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Broker Commission (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={tripForm.brokerCommission}
+                    onChange={(e) =>
+                      setTripForm({ ...tripForm, brokerCommission: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
                 <span className="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
-                  <Calculator className="w-4 h-4" /> Total Amount
+                  <Calculator className="w-4 h-4" /> Freight Revenue Only
                 </span>
                 <span className="text-base font-bold text-slate-900">
                   {formatCurrency(tripTotal)}

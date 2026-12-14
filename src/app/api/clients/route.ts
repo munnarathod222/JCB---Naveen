@@ -19,6 +19,7 @@ export async function GET() {
           select: {
             totalRevenue: true,
             paidAmount: true,
+            workedHours: true,
             paymentStatus: true,
             date: true,
             dueDate: true,
@@ -35,9 +36,13 @@ export async function GET() {
     const enriched = clients.map((c) => {
       const totalBilled = c.tripLogs.reduce((s, t) => s + t.totalRevenue, 0);
       const totalPaid = c.tripLogs.reduce((s, t) => s + t.paidAmount, 0);
+      const totalHours = Math.round(c.tripLogs.reduce((s, t) => s + t.workedHours, 0) * 10) / 10;
       const balanceDue = Math.max(0, totalBilled - totalPaid);
       const unpaidTrips = c.tripLogs.filter((t) => t.paymentStatus !== "PAID");
       const dueTripsCount = unpaidTrips.length;
+      const activeMonths = new Set(
+        c.tripLogs.map((t) => new Date(t.date).toISOString().slice(0, 7))
+      ).size;
 
       let maxOverdueDays = 0;
       for (const t of unpaidTrips) {
@@ -57,6 +62,8 @@ export async function GET() {
         advanceBalance: c.advanceBalance,
         totalBilled,
         totalPaid,
+        totalHours,
+        activeMonths,
         balanceDue,
         dueTripsCount,
         maxOverdueDays,

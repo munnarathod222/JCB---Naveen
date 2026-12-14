@@ -11,6 +11,8 @@ import {
   ArrowRight,
   Trash2,
   IndianRupee,
+  Crown,
+  Repeat,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 
@@ -25,6 +27,8 @@ type ClientItem = {
   advanceBalance: number;
   totalBilled: number;
   totalPaid: number;
+  totalHours?: number;
+  activeMonths?: number;
   balanceDue: number;
   dueTripsCount: number;
   tripCount: number;
@@ -102,6 +106,19 @@ export default function ClientsPage() {
 
   const totalReceivable = clients.reduce((s, c) => s + c.balanceDue, 0);
 
+  const mvpClient =
+    clients.length > 0
+      ? [...clients].sort((a, b) => b.totalBilled - a.totalBilled)[0]
+      : null;
+  const regularClient =
+    clients.length > 0
+      ? [...clients].sort(
+          (a, b) =>
+            b.tripCount - a.tripCount ||
+            (b.activeMonths ?? 0) - (a.activeMonths ?? 0)
+        )[0]
+      : null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -119,6 +136,68 @@ export default function ClientsPage() {
           Add Client
         </button>
       </div>
+
+      {/* Client Analytics: MVP & Most Regular Customer */}
+      {clients.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {mvpClient && mvpClient.totalBilled > 0 && (
+            <Link
+              href={`/clients/${mvpClient.id}`}
+              className="bg-gradient-to-br from-amber-50 to-white border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-amber-400 transition-all shadow-xs"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0">
+                  <Crown className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                    Most Valuable Customer (MVP)
+                  </div>
+                  <div className="font-bold text-slate-900 text-base">{mvpClient.name}</div>
+                  <div className="text-xs text-slate-500">
+                    {mvpClient.totalHours ?? 0} hrs • {mvpClient.tripCount} trips
+                  </div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-lg font-bold text-emerald-700">
+                  {formatCurrency(mvpClient.totalBilled)}
+                </div>
+                <div className="text-[11px] text-slate-400">Lifetime Revenue</div>
+              </div>
+            </Link>
+          )}
+
+          {regularClient && regularClient.tripCount > 0 && (
+            <Link
+              href={`/clients/${regularClient.id}`}
+              className="bg-gradient-to-br from-indigo-50 to-white border border-indigo-200 rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-indigo-400 transition-all shadow-xs"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <Repeat className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                    Most Regular Customer
+                  </div>
+                  <div className="font-bold text-slate-900 text-base">{regularClient.name}</div>
+                  <div className="text-xs text-slate-500">
+                    {regularClient.activeMonths ?? 1} active month(s) •{" "}
+                    {formatCurrency(regularClient.totalBilled)}
+                  </div>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-lg font-bold text-indigo-700">
+                  {regularClient.tripCount} trips
+                </div>
+                <div className="text-[11px] text-slate-400">Work Frequency</div>
+              </div>
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* Search & Summary Strip */}
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs">
@@ -169,7 +248,19 @@ export default function ClientsPage() {
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-bold text-slate-900 text-base">{c.name}</h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h3 className="font-bold text-slate-900 text-base">{c.name}</h3>
+                      {mvpClient?.id === c.id && c.totalBilled > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                          MVP
+                        </span>
+                      )}
+                      {regularClient?.id === c.id && c.tripCount > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-bold">
+                          REGULAR
+                        </span>
+                      )}
+                    </div>
                     {c.companyName && (
                       <p className="text-xs font-medium text-slate-500">{c.companyName}</p>
                     )}

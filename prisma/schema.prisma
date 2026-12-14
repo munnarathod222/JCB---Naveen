@@ -151,10 +151,12 @@ model TripLog {
   startReading  Float?
   endReading    Float?
   workedHours   Float
-  ratePerHour   Float
-  totalRevenue  Float     // workedHours * ratePerHour
-  driverBhatta  Float     @default(0) // Paid directly by client
-  paymentStatus String    @default("DUE") // PAID, PARTIAL, DUE
+  ratePerHour      Float
+  totalRevenue     Float     // workedHours * ratePerHour (freight only)
+  driverBhatta     Float     @default(0) // Paid directly by client
+  brokerName       String?
+  brokerCommission Float     @default(0) // Tracked separately; not added to freight revenue
+  paymentStatus    String    @default("DUE") // PAID, PARTIAL, DUE
   paidAmount    Float     @default(0)
   dueDate       DateTime?
   notes         String?
