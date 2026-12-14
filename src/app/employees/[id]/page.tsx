@@ -182,13 +182,20 @@ export default function EmployeeDetailPage({
           <Link href="/employees" className="p-2 rounded-lg border border-slate-200 bg-white">
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <label className="relative cursor-pointer group" title="Change contact photo">
+          <div className="relative">
             {emp.photoUrl ? (
-              <img
-                src={emp.photoUrl}
-                alt={emp.name}
-                className="w-14 h-14 rounded-full object-cover border-2 border-amber-400"
-              />
+              <button
+                type="button"
+                onClick={() => setPreview({ url: emp.photoUrl!, title: emp.name })}
+                className="block rounded-full hover:ring-2 hover:ring-amber-500 transition-all cursor-pointer"
+                title="View / Download Photo"
+              >
+                <img
+                  src={emp.photoUrl}
+                  alt={emp.name}
+                  className="w-14 h-14 rounded-full object-cover border-2 border-amber-400"
+                />
+              </button>
             ) : (
               <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-800 font-bold text-lg flex items-center justify-center border-2 border-amber-300">
                 {emp.name
@@ -199,17 +206,20 @@ export default function EmployeeDetailPage({
                   .toUpperCase()}
               </div>
             )}
-            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center shadow">
+            <label
+              className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-slate-900 hover:bg-slate-700 text-white flex items-center justify-center shadow cursor-pointer"
+              title="Change contact photo"
+            >
               <Camera className="w-3 h-3" />
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoUpload}
-              className="hidden"
-              disabled={uploadingPhoto}
-            />
-          </label>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoUpload}
+                className="hidden"
+                disabled={uploadingPhoto}
+              />
+            </label>
+          </div>
           <div>
             <h1 className="text-2xl font-bold text-slate-900">{emp.name}</h1>
             <p className="text-sm text-slate-500">

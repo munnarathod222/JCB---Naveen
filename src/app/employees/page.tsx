@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { formatCurrency, getExpiryStatus } from "@/lib/format";
 import { compressImageFile } from "@/lib/compressImage";
+import { MediaViewerModal, type MediaPreview } from "@/components/MediaViewerModal";
 
 type EmployeeItem = {
   id: string;
@@ -48,6 +49,7 @@ export default function EmployeesPage() {
     assignedJcbId: "",
   });
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [preview, setPreview] = useState<MediaPreview | null>(null);
 
   const loadEmployees = async () => {
     setLoading(true);
@@ -187,12 +189,23 @@ export default function EmployeesPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-3">
                     {emp.photoUrl ? (
-                      <img
-                        src={emp.photoUrl}
-                        alt={emp.name}
-                        loading="lazy"
-                        className="w-12 h-12 rounded-full object-cover border border-slate-200 shrink-0"
-                      />
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setPreview({ url: emp.photoUrl!, title: emp.name });
+                        }}
+                        className="shrink-0 rounded-full hover:ring-2 hover:ring-amber-400 transition-all cursor-pointer"
+                        title="View / Download Photo"
+                      >
+                        <img
+                          src={emp.photoUrl}
+                          alt={emp.name}
+                          loading="lazy"
+                          className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                        />
+                      </button>
                     ) : (
                       <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-800 font-bold text-sm flex items-center justify-center shrink-0">
                         {emp.name
@@ -383,6 +396,8 @@ export default function EmployeesPage() {
           </div>
         </div>
       )}
+
+      <MediaViewerModal media={preview} onClose={() => setPreview(null)} />
     </div>
   );
 }
