@@ -27,6 +27,25 @@ type JcbDetail = {
   status: string;
   emiAmount: number | null;
   emiDueDay: number | null;
+  driverMonthlySalary: number;
+  monthlyInsuranceReserve: number;
+  defaultHourlyRate: number;
+  avgFuelBurnLph: number;
+  workingDaysPerMonth: number;
+  assignedEmployees?: {
+    id: string;
+    name: string;
+    role: string;
+    baseSalary: number;
+  }[];
+  currentMonthStats?: {
+    revenue: number;
+    workedHours: number;
+    dieselCost: number;
+    maintenanceCost: number;
+    emiPaid: number;
+    linkedDriverSalary: number;
+  };
   lastService250Hrs: number;
   lastService500Hrs: number;
   lastService1000Hrs: number;
@@ -65,6 +84,11 @@ export default function JcbDetailPage({
   const [editStatus, setEditStatus] = useState("ACTIVE");
   const [editEmi, setEditEmi] = useState("");
   const [editEmiDay, setEditEmiDay] = useState("");
+  const [editSalary, setEditSalary] = useState("0");
+  const [editInsurance, setEditInsurance] = useState("0");
+  const [editRate, setEditRate] = useState("1200");
+  const [editFuelBurn, setEditFuelBurn] = useState("4.5");
+  const [editWorkingDays, setEditWorkingDays] = useState("26");
 
   const [uploadingImg, setUploadingImg] = useState(false);
   const [imgCaption, setImgCaption] = useState("");
@@ -88,6 +112,12 @@ export default function JcbDetailPage({
         setEditStatus(data.status);
         setEditEmi(data.emiAmount ? String(data.emiAmount) : "");
         setEditEmiDay(data.emiDueDay ? String(data.emiDueDay) : "");
+        const linkedSal = data.currentMonthStats?.linkedDriverSalary ?? 0;
+        setEditSalary(String(linkedSal > 0 ? linkedSal : data.driverMonthlySalary ?? 0));
+        setEditInsurance(String(data.monthlyInsuranceReserve ?? 0));
+        setEditRate(String(data.defaultHourlyRate ?? 1200));
+        setEditFuelBurn(String(data.avgFuelBurnLph ?? 4.5));
+        setEditWorkingDays(String(data.workingDaysPerMonth ?? 26));
       }
     } finally {
       setLoading(false);
@@ -110,6 +140,11 @@ export default function JcbDetailPage({
           status: editStatus,
           emiAmount: editEmi ? Number(editEmi) : null,
           emiDueDay: editEmiDay ? Number(editEmiDay) : null,
+          driverMonthlySalary: Number(editSalary || 0),
+          monthlyInsuranceReserve: Number(editInsurance || 0),
+          defaultHourlyRate: Number(editRate || 1200),
+          avgFuelBurnLph: Number(editFuelBurn || 4.5),
+          workingDaysPerMonth: Number(editWorkingDays || 26),
         }),
       });
       await loadJcb();
@@ -254,71 +289,164 @@ export default function JcbDetailPage({
         </button>
       </div>
 
-      {/* Running Hours & Machine Settings */}
+      {/* Running Hours, Fixed Cost & Breakeven Presets */}
       <form
         onSubmit={handleUpdateMachine}
-        className="bg-white border border-slate-200 rounded-xl p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end"
+        className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4"
       >
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">
-            Running Hours (hrs)
-          </label>
-          <input
-            type="number"
-            step="0.1"
-            min="0"
-            value={editHours}
-            onChange={(e) => setEditHours(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold"
-          />
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-slate-900">Machine Settings &amp; Breakeven Presets</h2>
+            <p className="text-xs text-slate-500">
+              Linked directly to ROI &amp; Breakeven calculations.
+              {jcb.assignedEmployees && jcb.assignedEmployees.length > 0 && (
+                <span className="ml-1 text-emerald-700 font-semibold">
+                  Assigned Driver: {jcb.assignedEmployees.map((e) => e.name).join(", ")}
+                </span>
+              )}
+            </p>
+          </div>
+          <Link href="/analytics" className="text-xs font-semibold text-amber-700 hover:underline">
+            Open ROI &amp; Breakeven →
+          </Link>
         </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">Status</label>
-          <select
-            value={editStatus}
-            onChange={(e) => setEditStatus(e.target.value)}
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Running Hours (hrs)
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              value={editHours}
+              onChange={(e) => setEditHours(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Status</label>
+            <select
+              value={editStatus}
+              onChange={(e) => setEditStatus(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+            >
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="MAINTENANCE">MAINTENANCE</option>
+              <option value="INACTIVE">INACTIVE</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Monthly EMI (₹)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={editEmi}
+              onChange={(e) => setEditEmi(e.target.value)}
+              placeholder="0"
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              EMI Due Day (1-31)
+            </label>
+            <input
+              type="number"
+              min="1"
+              max="31"
+              value={editEmiDay}
+              onChange={(e) => setEditEmiDay(e.target.value)}
+              placeholder="Day"
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Operator Salary (₹/mo)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={editSalary}
+              onChange={(e) => setEditSalary(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Insurance Reserve (₹/mo)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={editInsurance}
+              onChange={(e) => setEditInsurance(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Avg Fuel Burn (L/hr)
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              value={editFuelBurn}
+              onChange={(e) => setEditFuelBurn(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Default Rate (₹/hr)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={editRate}
+              onChange={(e) => setEditRate(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100">
+          {jcb.currentMonthStats && (
+            <div className="flex flex-wrap gap-4 text-xs text-slate-600">
+              <span>
+                This Month Revenue:{" "}
+                <strong className="text-emerald-700">
+                  {formatCurrency(jcb.currentMonthStats.revenue)}
+                </strong>
+              </span>
+              <span>
+                Diesel:{" "}
+                <strong className="text-slate-900">
+                  {formatCurrency(jcb.currentMonthStats.dieselCost)}
+                </strong>
+              </span>
+              <span>
+                Maintenance:{" "}
+                <strong className="text-slate-900">
+                  {formatCurrency(jcb.currentMonthStats.maintenanceCost)}
+                </strong>
+              </span>
+            </div>
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer shrink-0"
           >
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="MAINTENANCE">MAINTENANCE</option>
-            <option value="INACTIVE">INACTIVE</option>
-          </select>
+            <Save className="w-4 h-4" />
+            {saving ? "Saving..." : "Save Machine Presets"}
+          </button>
         </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">
-            Monthly EMI (₹)
-          </label>
-          <input
-            type="number"
-            min="0"
-            value={editEmi}
-            onChange={(e) => setEditEmi(e.target.value)}
-            placeholder="None"
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-slate-600 mb-1">
-            EMI Due Day (1-31)
-          </label>
-          <input
-            type="number"
-            min="1"
-            max="31"
-            value={editEmiDay}
-            onChange={(e) => setEditEmiDay(e.target.value)}
-            placeholder="Day"
-            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold"
-        >
-          <Save className="w-4 h-4" />
-          {saving ? "Saving..." : "Update Machine"}
-        </button>
       </form>
 
       {/* HMR Service Triggers (250 / 500 / 1000 hrs) */}

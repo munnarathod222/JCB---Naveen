@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   TrendingUp,
   TrendingDown,
@@ -187,7 +188,7 @@ export default function AnalyticsPage() {
             <option value="ALL">All Fleet ({machines.length})</option>
             {machines.map((m) => (
               <option key={m.jcbId} value={m.jcbId}>
-                {m.name}
+                {m.name} ({m.registrationNumber})
               </option>
             ))}
           </select>
@@ -428,131 +429,151 @@ export default function AnalyticsPage() {
 
             {/* Machine Fixed Preferences Form */}
             <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="font-bold text-slate-900">Saved Machine Fixed Costs</h2>
-                {selectedId === "ALL" && (
-                  <span className="text-[11px] text-amber-700 font-medium">
-                    Select a specific JCB above to edit &amp; save
-                  </span>
+                {selectedId !== "ALL" && (
+                  <Link
+                    href={`/jcbs/${selectedId}`}
+                    className="text-xs font-semibold text-amber-700 hover:underline"
+                  >
+                    Open in JCB Manager →
+                  </Link>
                 )}
               </div>
 
-              {savedMsg && (
-                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4" />
-                  Saved machine breakeven preferences to database.
+              {selectedId === "ALL" ? (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="text-xs font-medium text-slate-600">
+                    Choose a machine below to edit its EMI, Driver Salary, Insurance, and Fuel Burn presets:
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {machines.map((m) => (
+                      <button
+                        key={m.jcbId}
+                        type="button"
+                        onClick={() => setSelectedId(m.jcbId)}
+                        className="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:border-amber-400 hover:bg-amber-50 text-xs font-semibold text-slate-800 cursor-pointer"
+                      >
+                        {m.name} ({m.registrationNumber})
+                      </button>
+                    ))}
+                  </div>
                 </div>
+              ) : (
+                <>
+                  {savedMsg && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Saved machine breakeven preferences to database.
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSavePrefs} className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Monthly EMI (₹)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={prefs.emiAmount}
+                          onChange={(e) =>
+                            setPrefs({ ...prefs, emiAmount: Number(e.target.value || 0) })
+                          }
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Operator Salary (₹/mo)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={prefs.driverMonthlySalary}
+                          onChange={(e) =>
+                            setPrefs({
+                              ...prefs,
+                              driverMonthlySalary: Number(e.target.value || 0),
+                            })
+                          }
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Insurance / Permit Reserve (₹/mo)
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          value={prefs.monthlyInsuranceReserve}
+                          onChange={(e) =>
+                            setPrefs({
+                              ...prefs,
+                              monthlyInsuranceReserve: Number(e.target.value || 0),
+                            })
+                          }
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Avg Fuel Burn (L/hr)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          value={prefs.avgFuelBurnLph}
+                          onChange={(e) =>
+                            setPrefs({
+                              ...prefs,
+                              avgFuelBurnLph: Number(e.target.value || 0),
+                            })
+                          }
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">
+                          Working Days / Month
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="31"
+                          value={prefs.workingDaysPerMonth}
+                          onChange={(e) =>
+                            setPrefs({
+                              ...prefs,
+                              workingDaysPerMonth: Number(e.target.value || 26),
+                            })
+                          }
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                        />
+                      </div>
+                      <div className="flex items-end">
+                        <button
+                          type="submit"
+                          disabled={savingPref}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold disabled:opacity-40 cursor-pointer"
+                        >
+                          <Save className="w-4 h-4" />
+                          {savingPref ? "Saving..." : "Save Preferences"}
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </>
               )}
-
-              <form onSubmit={handleSavePrefs} className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Monthly EMI (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      disabled={selectedId === "ALL"}
-                      value={prefs.emiAmount}
-                      onChange={(e) =>
-                        setPrefs({ ...prefs, emiAmount: Number(e.target.value || 0) })
-                      }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm disabled:bg-slate-50"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Operator Salary (₹/mo)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      disabled={selectedId === "ALL"}
-                      value={prefs.driverMonthlySalary}
-                      onChange={(e) =>
-                        setPrefs({
-                          ...prefs,
-                          driverMonthlySalary: Number(e.target.value || 0),
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm disabled:bg-slate-50"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Insurance / Permit Reserve (₹/mo)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      disabled={selectedId === "ALL"}
-                      value={prefs.monthlyInsuranceReserve}
-                      onChange={(e) =>
-                        setPrefs({
-                          ...prefs,
-                          monthlyInsuranceReserve: Number(e.target.value || 0),
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm disabled:bg-slate-50"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Avg Fuel Burn (L/hr)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      disabled={selectedId === "ALL"}
-                      value={prefs.avgFuelBurnLph}
-                      onChange={(e) =>
-                        setPrefs({
-                          ...prefs,
-                          avgFuelBurnLph: Number(e.target.value || 0),
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm disabled:bg-slate-50"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">
-                      Working Days / Month
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      max="31"
-                      disabled={selectedId === "ALL"}
-                      value={prefs.workingDaysPerMonth}
-                      onChange={(e) =>
-                        setPrefs({
-                          ...prefs,
-                          workingDaysPerMonth: Number(e.target.value || 26),
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm disabled:bg-slate-50"
-                    />
-                  </div>
-                  <div className="flex items-end">
-                    <button
-                      type="submit"
-                      disabled={selectedId === "ALL" || savingPref}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold disabled:opacity-40 cursor-pointer"
-                    >
-                      <Save className="w-4 h-4" />
-                      {savingPref ? "Saving..." : "Save Preferences"}
-                    </button>
-                  </div>
-                </div>
-              </form>
             </section>
           </div>
 

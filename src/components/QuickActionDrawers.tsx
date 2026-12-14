@@ -11,6 +11,7 @@ export type QuickDrawerType = "trip" | "expense" | "advance" | "payment" | null;
 type JcbOpt = {
   id: string;
   name: string;
+  registrationNumber?: string;
   defaultHourlyRate?: number;
 };
 type EmpOpt = { id: string; name: string; assignedJcbId?: string | null };
@@ -395,7 +396,7 @@ export function QuickActionDrawers({
                   >
                     {jcbs.map((j) => (
                       <option key={j.id} value={j.id}>
-                        {j.name}
+                        {j.name} {j.registrationNumber ? `(${j.registrationNumber})` : ""}
                       </option>
                     ))}
                   </select>
@@ -578,7 +579,7 @@ export function QuickActionDrawers({
                     <option value="">General Fleet</option>
                     {jcbs.map((j) => (
                       <option key={j.id} value={j.id}>
-                        {j.name}
+                        {j.name} {j.registrationNumber ? `(${j.registrationNumber})` : ""}
                       </option>
                     ))}
                   </select>

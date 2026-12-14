@@ -19,7 +19,15 @@ export async function GET(req: NextRequest) {
     const { start, end, daysInMonth } = getMonthBounds(month);
 
     const [jcbs, trips, expenses] = await Promise.all([
-      prisma.jcb.findMany({ orderBy: { name: "asc" } }),
+      prisma.jcb.findMany({
+        include: {
+          assignedEmployees: {
+            where: { status: "ACTIVE" },
+            select: { id: true, name: true, baseSalary: true },
+          },
+        },
+        orderBy: { name: "asc" },
+      }),
       prisma.tripLog.findMany({
         where: { date: { gte: start, lt: end } },
         select: {
@@ -66,7 +74,8 @@ export async function GET(req: NextRequest) {
         .reduce((s, e) => s + e.amount, 0);
 
       const fixedEmi = Math.max(emiPaid, jcb.emiAmount ?? 0);
-      const fixedSalary = jcb.driverMonthlySalary ?? 0;
+      const linkedSalary = jcb.assignedEmployees.reduce((s, e) => s + e.baseSalary, 0);
+      const fixedSalary = linkedSalary > 0 ? linkedSalary : (jcb.driverMonthlySalary ?? 0);
       const fixedInsurance = jcb.monthlyInsuranceReserve ?? 0;
 
       const totalCosts =
@@ -98,7 +107,7 @@ export async function GET(req: NextRequest) {
         registrationNumber: jcb.registrationNumber,
         preferences: {
           emiAmount: jcb.emiAmount ?? 0,
-          driverMonthlySalary: jcb.driverMonthlySalary ?? 0,
+          driverMonthlySalary: fixedSalary,
           monthlyInsuranceReserve: jcb.monthlyInsuranceReserve ?? 0,
           defaultHourlyRate: jcb.defaultHourlyRate ?? 1200,
           avgFuelBurnLph: jcb.avgFuelBurnLph ?? 4.5,

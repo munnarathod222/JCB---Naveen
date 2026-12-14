@@ -23,11 +23,19 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0));
+    const monthEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0));
+
     const jcb = await prisma.jcb.findUnique({
       where: { id },
       include: {
         images: { orderBy: { createdAt: "desc" } },
         documents: { orderBy: { expiryDate: "asc" } },
+        assignedEmployees: {
+          where: { status: "ACTIVE" },
+          select: { id: true, name: true, role: true, baseSalary: true, salaryType: true },
+        },
         tripLogs: {
           include: { client: true, employee: true },
           orderBy: { date: "desc" },
@@ -39,7 +47,39 @@ export async function GET(
     if (!jcb) {
       return NextResponse.json({ error: "JCB not found" }, { status: 404 });
     }
-    return NextResponse.json(jcb);
+
+    const [monthTrips, monthExpenses] = await Promise.all([
+      prisma.tripLog.findMany({
+        where: { jcbId: id, date: { gte: monthStart, lt: monthEnd } },
+        select: { totalRevenue: true, workedHours: true },
+      }),
+      prisma.expense.findMany({
+        where: { jcbId: id, date: { gte: monthStart, lt: monthEnd } },
+        select: { category: true, subcategory: true, amount: true },
+      }),
+    ]);
+
+    const linkedDriverSalary = jcb.assignedEmployees.reduce((s, e) => s + e.baseSalary, 0);
+    const currentMonthStats = {
+      revenue: monthTrips.reduce((s, t) => s + t.totalRevenue, 0),
+      workedHours: Math.round(monthTrips.reduce((s, t) => s + t.workedHours, 0) * 10) / 10,
+      dieselCost: monthExpenses
+        .filter((e) => e.category === "REGULAR" && e.subcategory === "FUEL")
+        .reduce((s, e) => s + e.amount, 0),
+      maintenanceCost: monthExpenses
+        .filter(
+          (e) =>
+            e.category === "REGULAR" &&
+            ["MAINTENANCE", "MISCELLANEOUS", "OTHER"].includes(e.subcategory)
+        )
+        .reduce((s, e) => s + e.amount, 0),
+      emiPaid: monthExpenses
+        .filter((e) => e.category === "EMI")
+        .reduce((s, e) => s + e.amount, 0),
+      linkedDriverSalary,
+    };
+
+    return NextResponse.json({ ...jcb, currentMonthStats });
   } catch (err) {
     console.error("GET /api/jcbs/[id] error:", err);
     return NextResponse.json({ error: "Failed to load JCB" }, { status: 500 });

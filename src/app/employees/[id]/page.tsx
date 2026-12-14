@@ -284,7 +284,7 @@ export default function EmployeeDetailPage({
             <option value="">Not assigned</option>
             {jcbs.map((j) => (
               <option key={j.id} value={j.id}>
-                {j.name}
+                {j.name} ({j.registrationNumber})
               </option>
             ))}
           </select>

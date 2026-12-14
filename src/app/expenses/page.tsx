@@ -57,7 +57,7 @@ type ExpenseItem = {
   customCategory: { id: string; name: string } | null;
 };
 
-type Opt = { id: string; name: string };
+type Opt = { id: string; name: string; registrationNumber?: string };
 
 const COLOR_STYLES: Record<
   string,
@@ -316,7 +316,7 @@ export default function ExpensesPage() {
             <option value="ALL">All Machines</option>
             {jcbs.map((j) => (
               <option key={j.id} value={j.id}>
-                {j.name}
+                {j.name} {j.registrationNumber ? `(${j.registrationNumber})` : ""}
               </option>
             ))}
           </select>
@@ -683,7 +683,7 @@ export default function ExpensesPage() {
                     <option value="">General Fleet</option>
                     {jcbs.map((j) => (
                       <option key={j.id} value={j.id}>
-                        {j.name}
+                        {j.name} {j.registrationNumber ? `(${j.registrationNumber})` : ""}
                       </option>
                     ))}
                   </select>
