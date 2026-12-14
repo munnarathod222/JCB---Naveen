@@ -11,6 +11,8 @@ import {
   Share2,
   Download,
   X,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import {
@@ -45,9 +47,21 @@ type ClientSummary = {
   tripCount: number;
 };
 
+type RecentPayment = {
+  id: string;
+  clientId: string;
+  amount: number;
+  date: string;
+  mode: string;
+  referenceNo: string | null;
+  notes: string | null;
+  client: { id: string; name: string };
+};
+
 export default function PaymentsAndLedgerPage() {
-  const [tab, setTab] = useState<"dues" | "ledger">("dues");
+  const [tab, setTab] = useState<"dues" | "ledger" | "received">("dues");
   const [dueTrips, setDueTrips] = useState<DueTrip[]>([]);
+  const [recentPayments, setRecentPayments] = useState<RecentPayment[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [settings, setSettings] = useState<PaymentDetailsInfo>({
     upiId: null,
@@ -73,6 +87,16 @@ export default function PaymentsAndLedgerPage() {
   const [payRef, setPayRef] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const [editingPayment, setEditingPayment] = useState<{
+    id: string;
+    clientName: string;
+    amount: string;
+    date: string;
+    mode: string;
+    referenceNo: string;
+    notes: string;
+  } | null>(null);
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -84,6 +108,7 @@ export default function PaymentsAndLedgerPage() {
       if (pRes.ok) {
         const pData = await pRes.json();
         setDueTrips(pData.dueTrips);
+        setRecentPayments(pData.recentPayments ?? []);
       }
       if (cRes.ok) {
         setClients(await cRes.json());
@@ -196,6 +221,57 @@ export default function PaymentsAndLedgerPage() {
     }
   };
 
+  const openEditPayment = (p: RecentPayment) => {
+    setEditingPayment({
+      id: p.id,
+      clientName: p.client.name,
+      amount: String(p.amount),
+      date: p.date.slice(0, 10),
+      mode: p.mode || "UPI",
+      referenceNo: p.referenceNo ?? "",
+      notes: p.notes ?? "",
+    });
+  };
+
+  const handleSavePaymentEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPayment) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/payments/${editingPayment.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: Number(editingPayment.amount),
+          date: editingPayment.date,
+          mode: editingPayment.mode,
+          referenceNo: editingPayment.referenceNo || null,
+          notes: editingPayment.notes || null,
+        }),
+      });
+      if (res.ok) {
+        setEditingPayment(null);
+        await loadData();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeletePayment = async (p: RecentPayment) => {
+    if (
+      !confirm(
+        `Delete accepted payment of ${formatCurrency(p.amount)} from ${p.client.name}? Trip dues will be recalculated.`
+      )
+    ) {
+      return;
+    }
+    const res = await fetch(`/api/payments/${p.id}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadData();
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -251,6 +327,16 @@ export default function PaymentsAndLedgerPage() {
           }`}
         >
           All-Client Ledger ({clients.length})
+        </button>
+        <button
+          onClick={() => setTab("received")}
+          className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+            tab === "received"
+              ? "border-amber-500 text-slate-900"
+              : "border-transparent text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          Received Payments ({recentPayments.length})
         </button>
       </div>
 
@@ -426,7 +512,7 @@ export default function PaymentsAndLedgerPage() {
             </>
           )}
         </div>
-      ) : (
+      ) : tab === "ledger" ? (
         <div className="space-y-3">
           {clients.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-2xl p-8 text-sm text-slate-500 text-center">
@@ -534,6 +620,230 @@ export default function PaymentsAndLedgerPage() {
               </div>
             </>
           )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {recentPayments.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-2xl p-8 text-sm text-slate-500 text-center">
+              No payments received yet.
+            </div>
+          ) : (
+            <>
+              <div className="md:hidden space-y-3">
+                {recentPayments.map((p) => (
+                  <div
+                    key={p.id}
+                    className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2.5 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <Link
+                          href={`/clients/${p.client.id}`}
+                          className="font-bold text-slate-900 hover:underline"
+                        >
+                          {p.client.name}
+                        </Link>
+                        <div className="text-xs text-slate-500">
+                          {formatDate(p.date)} • {p.mode}
+                        </div>
+                      </div>
+                      <div className="text-base font-bold text-emerald-700">
+                        {formatCurrency(p.amount)}
+                      </div>
+                    </div>
+                    {(p.referenceNo || p.notes) && (
+                      <div className="text-xs text-slate-500">
+                        {p.referenceNo ? `Ref: ${p.referenceNo}` : ""}{" "}
+                        {p.notes ? `• ${p.notes}` : ""}
+                      </div>
+                    )}
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => openEditPayment(p)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePayment(p)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-left text-xs text-slate-500 border-b border-slate-200">
+                      <tr>
+                        <th className="py-3 px-4">Date</th>
+                        <th className="py-3 px-4">Client</th>
+                        <th className="py-3 px-4">Mode</th>
+                        <th className="py-3 px-4">Reference / Notes</th>
+                        <th className="py-3 px-4 text-right">Amount</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {recentPayments.map((p) => (
+                        <tr key={p.id}>
+                          <td className="py-3 px-4 whitespace-nowrap">{formatDate(p.date)}</td>
+                          <td className="py-3 px-4">
+                            <Link
+                              href={`/clients/${p.client.id}`}
+                              className="font-semibold text-slate-900 hover:text-amber-700"
+                            >
+                              {p.client.name}
+                            </Link>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
+                              {p.mode}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-xs text-slate-500">
+                            {p.referenceNo || p.notes
+                              ? `${p.referenceNo ? `Ref: ${p.referenceNo}` : ""}${
+                                  p.referenceNo && p.notes ? " • " : ""
+                                }${p.notes ?? ""}`
+                              : "—"}
+                          </td>
+                          <td className="py-3 px-4 text-right font-bold text-emerald-700">
+                            {formatCurrency(p.amount)}
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditPayment(p)}
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                title="Edit payment"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePayment(p)}
+                                className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                                title="Delete payment"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {editingPayment && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 className="font-bold text-slate-900">
+              Edit Payment — {editingPayment.clientName}
+            </h3>
+            <form onSubmit={handleSavePaymentEdit} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Amount (₹) *
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    value={editingPayment.amount}
+                    onChange={(e) =>
+                      setEditingPayment((p) => (p ? { ...p, amount: e.target.value } : p))
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Date</label>
+                  <input
+                    required
+                    type="date"
+                    value={editingPayment.date}
+                    onChange={(e) =>
+                      setEditingPayment((p) => (p ? { ...p, date: e.target.value } : p))
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Mode</label>
+                <select
+                  value={editingPayment.mode}
+                  onChange={(e) =>
+                    setEditingPayment((p) => (p ? { ...p, mode: e.target.value } : p))
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                >
+                  <option value="UPI">UPI</option>
+                  <option value="CASH">CASH</option>
+                  <option value="BANK_TRANSFER">BANK TRANSFER</option>
+                  <option value="CHEQUE">CHEQUE</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Reference / UTR
+                </label>
+                <input
+                  value={editingPayment.referenceNo}
+                  onChange={(e) =>
+                    setEditingPayment((p) => (p ? { ...p, referenceNo: e.target.value } : p))
+                  }
+                  placeholder="Optional UTR / Cheque #"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                <input
+                  value={editingPayment.notes}
+                  onChange={(e) =>
+                    setEditingPayment((p) => (p ? { ...p, notes: e.target.value } : p))
+                  }
+                  placeholder="Optional note"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPayment(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {saving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

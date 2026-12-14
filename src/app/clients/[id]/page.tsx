@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, IndianRupee, Printer, Pencil } from "lucide-react";
+import { ArrowLeft, IndianRupee, Printer, Pencil, Trash2 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 
 type LedgerData = {
@@ -32,6 +32,9 @@ type LedgerData = {
     credit: number;
     balance: number;
     status?: string;
+    mode?: string;
+    referenceNo?: string | null;
+    notes?: string | null;
   }[];
 };
 
@@ -57,6 +60,15 @@ export default function ClientLedgerPage({
     gstNumber: "",
     creditLimit: "50000",
   });
+
+  const [editingPayment, setEditingPayment] = useState<{
+    id: string;
+    amount: string;
+    date: string;
+    mode: string;
+    referenceNo: string;
+    notes: string;
+  } | null>(null);
 
   const loadLedger = async () => {
     setLoading(true);
@@ -123,6 +135,52 @@ export default function ClientLedgerPage({
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openEditPayment = (row: LedgerData["ledger"][number]) => {
+    setEditingPayment({
+      id: row.id,
+      amount: String(row.credit),
+      date: row.date.slice(0, 10),
+      mode: row.mode || "UPI",
+      referenceNo: row.referenceNo ?? "",
+      notes: row.notes ?? "",
+    });
+  };
+
+  const handleSavePaymentEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPayment) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/payments/${editingPayment.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: Number(editingPayment.amount),
+          date: editingPayment.date,
+          mode: editingPayment.mode,
+          referenceNo: editingPayment.referenceNo || null,
+          notes: editingPayment.notes || null,
+        }),
+      });
+      if (res.ok) {
+        setEditingPayment(null);
+        await loadLedger();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeletePayment = async (paymentId: string, creditAmount: number) => {
+    if (!confirm(`Delete accepted payment of ${formatCurrency(creditAmount)}? Trip dues will be recalculated.`)) {
+      return;
+    }
+    const res = await fetch(`/api/payments/${paymentId}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadLedger();
     }
   };
 
@@ -243,6 +301,26 @@ export default function ClientLedgerPage({
                       Bal: {formatCurrency(row.balance)}
                     </div>
                   </div>
+                  {row.type === "PAYMENT" && (
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => openEditPayment(row)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <Pencil className="w-3 h-3" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePayment(row.id, row.credit)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        Delete
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -258,6 +336,7 @@ export default function ClientLedgerPage({
                       <th className="py-3 px-4 text-right">Billed (Debit)</th>
                       <th className="py-3 px-4 text-right">Paid (Credit)</th>
                       <th className="py-3 px-4 text-right">Running Balance</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -274,6 +353,30 @@ export default function ClientLedgerPage({
                         <td className="py-3 px-4 text-right font-bold text-slate-900">
                           {formatCurrency(row.balance)}
                         </td>
+                        <td className="py-3 px-4 text-right">
+                          {row.type === "PAYMENT" ? (
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => openEditPayment(row)}
+                                className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                title="Edit payment"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePayment(row.id, row.credit)}
+                                className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer"
+                                title="Delete payment"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-300">—</span>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -283,6 +386,97 @@ export default function ClientLedgerPage({
           </>
         )}
       </div>
+
+      {editingPayment && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <h3 className="font-bold text-slate-900 text-lg">Edit Accepted Payment</h3>
+            <form onSubmit={handleSavePaymentEdit} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Amount (₹)</label>
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    value={editingPayment.amount}
+                    onChange={(e) =>
+                      setEditingPayment((p) => (p ? { ...p, amount: e.target.value } : p))
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Date</label>
+                  <input
+                    required
+                    type="date"
+                    value={editingPayment.date}
+                    onChange={(e) =>
+                      setEditingPayment((p) => (p ? { ...p, date: e.target.value } : p))
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Mode</label>
+                <select
+                  value={editingPayment.mode}
+                  onChange={(e) =>
+                    setEditingPayment((p) => (p ? { ...p, mode: e.target.value } : p))
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                >
+                  <option value="UPI">UPI</option>
+                  <option value="CASH">CASH</option>
+                  <option value="BANK_TRANSFER">BANK TRANSFER</option>
+                  <option value="CHEQUE">CHEQUE</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Reference / UTR</label>
+                <input
+                  value={editingPayment.referenceNo}
+                  onChange={(e) =>
+                    setEditingPayment((p) => (p ? { ...p, referenceNo: e.target.value } : p))
+                  }
+                  placeholder="Optional UTR / Cheque #"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                <input
+                  value={editingPayment.notes}
+                  onChange={(e) =>
+                    setEditingPayment((p) => (p ? { ...p, notes: e.target.value } : p))
+                  }
+                  placeholder="Optional note"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPayment(null)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {saving ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showPay && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">

@@ -402,7 +402,7 @@ export default function TruckDocsPage() {
                             title: `${doc.jcb.name} — ${doc.title || doc.docType}`,
                           })
                         }
-                        className="w-full h-36 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center group cursor-pointer"
+                        className="relative w-full h-36 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center group cursor-pointer"
                         title="Click to open full viewer"
                       >
                         {doc.fileUrl.toLowerCase().endsWith(".pdf") ? (
@@ -411,11 +411,16 @@ export default function TruckDocsPage() {
                             <span className="text-[11px] font-medium">PDF Document</span>
                           </div>
                         ) : (
-                          <img
-                            src={doc.fileUrl}
-                            alt={doc.title || doc.docType}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                          />
+                          <>
+                            <img
+                              src={doc.fileUrl}
+                              alt={doc.title || doc.docType}
+                              className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
+                            />
+                            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-medium backdrop-blur-xs">
+                              Front View
+                            </span>
+                          </>
                         )}
                       </button>
 

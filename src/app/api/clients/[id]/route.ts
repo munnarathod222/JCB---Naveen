@@ -32,6 +32,9 @@ export async function GET(
       credit: number;
       balance: number;
       status?: string;
+      mode?: string;
+      referenceNo?: string | null;
+      notes?: string | null;
     };
 
     const rawEntries: Omit<LedgerEntry, "balance">[] = [
@@ -50,9 +53,14 @@ export async function GET(
         id: p.id,
         date: p.date.toISOString(),
         type: "PAYMENT" as const,
-        description: `Payment (${p.mode})${p.referenceNo ? ` • Ref: ${p.referenceNo}` : ""}`,
+        description: `Payment (${p.mode})${p.referenceNo ? ` • Ref: ${p.referenceNo}` : ""}${
+          p.notes ? ` • ${p.notes}` : ""
+        }`,
         debit: 0,
         credit: p.amount,
+        mode: p.mode,
+        referenceNo: p.referenceNo,
+        notes: p.notes,
       })),
     ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
