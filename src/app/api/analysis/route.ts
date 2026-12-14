@@ -1,14 +1,28 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 function toMonthKey(d: Date): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    const fromParam = req.nextUrl.searchParams.get("from");
+    const toParam = req.nextUrl.searchParams.get("to");
+
+    const dateWhere =
+      fromParam || toParam
+        ? {
+            date: {
+              ...(fromParam ? { gte: new Date(`${fromParam}T00:00:00.000Z`) } : {}),
+              ...(toParam ? { lte: new Date(`${toParam}T23:59:59.999Z`) } : {}),
+            },
+          }
+        : undefined;
+
     const [trips, expenses] = await Promise.all([
       prisma.tripLog.findMany({
+        where: dateWhere,
         select: {
           date: true,
           workedHours: true,
@@ -19,6 +33,7 @@ export async function GET() {
         orderBy: { date: "desc" },
       }),
       prisma.expense.findMany({
+        where: dateWhere,
         select: {
           date: true,
           category: true,

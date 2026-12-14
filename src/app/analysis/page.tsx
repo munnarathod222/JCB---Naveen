@@ -43,16 +43,62 @@ type AnalysisData = {
   }[];
 };
 
+type PresetKey = "ALL" | "1D" | "1W" | "1M" | "3M" | "6M" | "1Y" | "CUSTOM";
+
+const PRESETS: { key: PresetKey; label: string }[] = [
+  { key: "ALL", label: "Lifetime" },
+  { key: "1D", label: "1 Day" },
+  { key: "1W", label: "1 Week" },
+  { key: "1M", label: "1 Month" },
+  { key: "3M", label: "3 Months" },
+  { key: "6M", label: "6 Months" },
+  { key: "1Y", label: "1 Year" },
+];
+
+function getPresetDates(key: PresetKey): { from: string; to: string } {
+  const now = new Date();
+  const to = now.toISOString().split("T")[0];
+  if (key === "ALL") return { from: "", to: "" };
+  const start = new Date(now);
+  if (key === "1D") {
+    return { from: to, to };
+  }
+  if (key === "1W") start.setDate(start.getDate() - 6);
+  else if (key === "1M") start.setMonth(start.getMonth() - 1);
+  else if (key === "3M") start.setMonth(start.getMonth() - 3);
+  else if (key === "6M") start.setMonth(start.getMonth() - 6);
+  else if (key === "1Y") start.setFullYear(start.getFullYear() - 1);
+  return { from: start.toISOString().split("T")[0], to };
+}
+
 export default function BusinessAnalysisPage() {
   const [data, setData] = useState<AnalysisData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [preset, setPreset] = useState<PresetKey>("ALL");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
-  useEffect(() => {
-    fetch("/api/analysis")
+  const loadAnalysis = (from: string, to: string) => {
+    setLoading(true);
+    const qs = new URLSearchParams();
+    if (from) qs.set("from", from);
+    if (to) qs.set("to", to);
+    fetch(`/api/analysis${qs.toString() ? `?${qs.toString()}` : ""}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setData(d))
       .finally(() => setLoading(false));
-  }, []);
+  };
+
+  useEffect(() => {
+    loadAnalysis(fromDate, toDate);
+  }, [fromDate, toDate]);
+
+  const handlePresetClick = (key: PresetKey) => {
+    setPreset(key);
+    const { from, to } = getPresetDates(key);
+    setFromDate(from);
+    setToDate(to);
+  };
 
   if (loading) {
     return <div className="p-8 text-sm text-slate-500">Loading business analysis...</div>;
@@ -78,15 +124,57 @@ export default function BusinessAnalysisPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">Business Analysis</h1>
         <p className="text-sm text-slate-500">
-          Lifetime earnings, monthly Profit &amp; Loss, and complete expense breakdown (freight revenue only).
+          Lifetime &amp; custom-period earnings, monthly Profit &amp; Loss, and complete expense breakdown (freight revenue only).
         </p>
       </div>
 
-      {/* Lifetime Earnings Summary */}
+      {/* Period Filter Pills + Custom Date Range */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs">
+        <div className="flex flex-wrap gap-1.5">
+          {PRESETS.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              onClick={() => handlePresetClick(p.key)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                preset === p.key
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-medium text-slate-500">Custom Range:</span>
+          <input
+            type="date"
+            value={fromDate}
+            onChange={(e) => {
+              setPreset("CUSTOM");
+              setFromDate(e.target.value);
+            }}
+            className="px-3 py-1.5 border border-slate-300 rounded-xl bg-white text-xs font-medium"
+          />
+          <span className="text-slate-400">to</span>
+          <input
+            type="date"
+            value={toDate}
+            onChange={(e) => {
+              setPreset("CUSTOM");
+              setToDate(e.target.value);
+            }}
+            className="px-3 py-1.5 border border-slate-300 rounded-xl bg-white text-xs font-medium"
+          />
+        </div>
+      </div>
+
+      {/* Period Earnings Summary */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs">
           <div className="flex items-center justify-between text-xs text-slate-500">
-            <span>Lifetime Freight Revenue</span>
+            <span>{preset === "ALL" ? "Lifetime" : "Period"} Freight Revenue</span>
             <IndianRupee className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-lg sm:text-2xl font-bold text-slate-900 mt-2">

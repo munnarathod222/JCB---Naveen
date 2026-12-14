@@ -181,122 +181,72 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Today's Business Snapshot */}
-      {data.today && (
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Today&apos;s Business ({formatDate(new Date())})
-            </h2>
-          </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 sm:p-4">
-              <div className="text-[11px] sm:text-xs font-medium text-amber-900">
-                Today&apos;s Business
-              </div>
-              <div className="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate">
-                {formatCurrency(data.today.revenue)}
-              </div>
-              <div className="text-[11px] text-amber-800 mt-0.5">
-                {data.today.hours} hrs • {data.today.tripsCount} trip(s)
-              </div>
-            </div>
-
-            <div className="bg-rose-50/60 border border-rose-200 rounded-2xl p-3.5 sm:p-4">
-              <div className="text-[11px] sm:text-xs font-medium text-rose-900">
-                Today&apos;s Expenses
-              </div>
-              <div className="text-lg sm:text-xl font-bold text-rose-700 mt-1 truncate">
-                {formatCurrency(data.today.expenses)}
-              </div>
-              <div className="text-[11px] text-rose-700/80 mt-0.5">Spent today</div>
-            </div>
-
-            <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-3.5 sm:p-4">
-              <div className="text-[11px] sm:text-xs font-medium text-emerald-900">
-                Today&apos;s Collections
-              </div>
-              <div className="text-lg sm:text-xl font-bold text-emerald-700 mt-1 truncate">
-                {formatCurrency(data.today.collected)}
-              </div>
-              <div className="text-[11px] text-emerald-800/80 mt-0.5">Received today</div>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4">
-              <div className="text-[11px] sm:text-xs font-medium text-slate-500">
-                Today&apos;s Net
-              </div>
-              <div
-                className={`text-lg sm:text-xl font-bold mt-1 truncate ${
-                  data.today.net >= 0 ? "text-emerald-700" : "text-red-600"
-                }`}
-              >
-                {formatCurrency(data.today.net)}
-              </div>
-              <div className="text-[11px] text-slate-400 mt-0.5">Business − Expenses</div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Bento KPI Grid (2-col on mobile, 5-col on desktop) */}
+      {/* Today's KPI Grid (2-col on mobile, 5-col on desktop) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-medium text-slate-500">Total Revenue</span>
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+              Today&apos;s Business
+            </span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
               <IndianRupee className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
           <div className="text-lg sm:text-2xl font-bold text-slate-900 mt-2 sm:mt-3 truncate">
-            {formatCurrency(kpis.totalRevenue)}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">{collectionRate}% collected</div>
-        </div>
-
-        <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-medium text-slate-500">Pending Dues</span>
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
-              <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="text-lg sm:text-2xl font-bold text-red-600 mt-2 sm:mt-3 truncate">
-            {formatCurrency(kpis.pendingDues)}
+            {formatCurrency(data.today?.revenue ?? 0)}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            {alerts.dueAlerts.length} unpaid trip(s)
+            {data.today?.hours ?? 0} hrs • {data.today?.tripsCount ?? 0} trip(s)
           </div>
         </div>
 
         <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-medium text-slate-500">Total Expenses</span>
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+              Today&apos;s Expenses
+            </span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
               <Wallet className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
-          <div className="text-lg sm:text-2xl font-bold text-slate-900 mt-2 sm:mt-3 truncate">
-            {formatCurrency(kpis.totalExpenses)}
+          <div className="text-lg sm:text-2xl font-bold text-rose-600 mt-2 sm:mt-3 truncate">
+            {formatCurrency(data.today?.expenses ?? 0)}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Fuel, Driver &amp; EMI</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Spent today</div>
         </div>
 
         <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-medium text-slate-500">Net Profit</span>
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+              Today&apos;s Collections
+            </span>
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </div>
+          </div>
+          <div className="text-lg sm:text-2xl font-bold text-emerald-700 mt-2 sm:mt-3 truncate">
+            {formatCurrency(data.today?.collected ?? 0)}
+          </div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Received today</div>
+        </div>
+
+        <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] sm:text-xs font-medium text-slate-500">
+              Today&apos;s Net Profit
+            </span>
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </div>
           </div>
           <div
             className={`text-lg sm:text-2xl font-bold mt-2 sm:mt-3 truncate ${
-              kpis.netProfit >= 0 ? "text-emerald-700" : "text-red-600"
+              (data.today?.net ?? 0) >= 0 ? "text-emerald-700" : "text-red-600"
             }`}
           >
-            {formatCurrency(kpis.netProfit)}
+            {formatCurrency(data.today?.net ?? 0)}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Revenue − expenses</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Business − Expenses</div>
         </div>
 
         <div className="col-span-2 lg:col-span-1 bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-5 shadow-xs flex lg:block items-center justify-between">
