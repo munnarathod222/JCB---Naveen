@@ -69,6 +69,12 @@ type DashboardData = {
   };
   settings?: {
     upiId: string | null;
+    upiNumber?: string | null;
+    upiQrUrl?: string | null;
+    bankName?: string | null;
+    accountHolder?: string | null;
+    accountNumber?: string | null;
+    ifscCode?: string | null;
     companyName: string;
   };
   recentTrips: {
@@ -273,6 +279,11 @@ export default function DashboardPage() {
                   workedHours: d.workedHours,
                   ratePerHour: d.ratePerHour,
                   upiId: settings?.upiId,
+                  upiNumber: settings?.upiNumber,
+                  bankName: settings?.bankName,
+                  accountHolder: settings?.accountHolder,
+                  accountNumber: settings?.accountNumber,
+                  ifscCode: settings?.ifscCode,
                   companyName: settings?.companyName,
                 });
                 return (

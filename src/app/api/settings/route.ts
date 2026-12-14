@@ -12,6 +12,12 @@ const updateSettingsSchema = z.object({
   defaultHourlyRate: z.coerce.number().min(0),
   docAlertDays: z.coerce.number().int().min(1).max(365),
   upiId: z.string().optional().nullable(),
+  upiNumber: z.string().optional().nullable(),
+  upiQrUrl: z.string().optional().nullable(),
+  bankName: z.string().optional().nullable(),
+  accountHolder: z.string().optional().nullable(),
+  accountNumber: z.string().optional().nullable(),
+  ifscCode: z.string().optional().nullable(),
 });
 
 export async function GET() {
@@ -49,6 +55,12 @@ export async function PATCH(req: NextRequest) {
         defaultHourlyRate: parsed.data.defaultHourlyRate,
         docAlertDays: parsed.data.docAlertDays,
         upiId: parsed.data.upiId || null,
+        upiNumber: parsed.data.upiNumber || null,
+        upiQrUrl: parsed.data.upiQrUrl || null,
+        bankName: parsed.data.bankName || null,
+        accountHolder: parsed.data.accountHolder || null,
+        accountNumber: parsed.data.accountNumber || null,
+        ifscCode: parsed.data.ifscCode || null,
       },
       create: {
         id: "default",
@@ -60,6 +72,12 @@ export async function PATCH(req: NextRequest) {
         defaultHourlyRate: parsed.data.defaultHourlyRate,
         docAlertDays: parsed.data.docAlertDays,
         upiId: parsed.data.upiId || null,
+        upiNumber: parsed.data.upiNumber || null,
+        upiQrUrl: parsed.data.upiQrUrl || null,
+        bankName: parsed.data.bankName || null,
+        accountHolder: parsed.data.accountHolder || null,
+        accountNumber: parsed.data.accountNumber || null,
+        ifscCode: parsed.data.ifscCode || null,
       },
     });
     return NextResponse.json(updated);

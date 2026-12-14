@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getExpiryStatus } from "@/lib/format";
 import { evaluateJcbServices } from "@/lib/serviceAlerts";
+import { syncDueEmisToExpenses } from "@/lib/emiSync";
 
 export async function GET() {
   try {
+    await syncDueEmisToExpenses();
     const [jcbs, trips, expenses, jcbDocs, empDocs, recentTrips, settings] = await Promise.all([
       prisma.jcb.findMany({
         select: {
@@ -145,6 +147,12 @@ export async function GET() {
       },
       settings: {
         upiId: settings?.upiId ?? null,
+        upiNumber: settings?.upiNumber ?? null,
+        upiQrUrl: settings?.upiQrUrl ?? null,
+        bankName: settings?.bankName ?? null,
+        accountHolder: settings?.accountHolder ?? null,
+        accountNumber: settings?.accountNumber ?? null,
+        ifscCode: settings?.ifscCode ?? null,
         companyName: settings?.companyName ?? "JCB Fleet Pro",
       },
       recentTrips,

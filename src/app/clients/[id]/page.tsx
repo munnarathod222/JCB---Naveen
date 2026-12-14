@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, IndianRupee, Printer } from "lucide-react";
+import { ArrowLeft, IndianRupee, Printer, Pencil } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 
 type LedgerData = {
@@ -12,6 +12,7 @@ type LedgerData = {
     companyName: string | null;
     phone: string | null;
     address: string | null;
+    gstNumber?: string | null;
     creditLimit: number;
     advanceBalance: number;
   };
@@ -47,6 +48,15 @@ export default function ClientLedgerPage({
   const [mode, setMode] = useState("UPI");
   const [ref, setRef] = useState("");
   const [saving, setSaving] = useState(false);
+  const [showEdit, setShowEdit] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    companyName: "",
+    phone: "",
+    address: "",
+    gstNumber: "",
+    creditLimit: "50000",
+  });
 
   const loadLedger = async () => {
     setLoading(true);
@@ -56,6 +66,14 @@ export default function ClientLedgerPage({
         const json: LedgerData = await res.json();
         setData(json);
         setAmount(String(json.summary.balanceDue || ""));
+        setEditForm({
+          name: json.client.name,
+          companyName: json.client.companyName ?? "",
+          phone: json.client.phone ?? "",
+          address: json.client.address ?? "",
+          gstNumber: json.client.gstNumber ?? "",
+          creditLimit: String(json.client.creditLimit ?? 50000),
+        });
       }
     } finally {
       setLoading(false);
@@ -90,6 +108,24 @@ export default function ClientLedgerPage({
     }
   };
 
+  const handleEditClient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/clients/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editForm),
+      });
+      if (res.ok) {
+        setShowEdit(false);
+        await loadLedger();
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (loading) return <div className="p-8 text-sm text-slate-500">Loading client ledger...</div>;
   if (!data) return <div className="p-8 text-sm text-slate-500">Client not found.</div>;
 
@@ -108,6 +144,14 @@ export default function ClientLedgerPage({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowEdit(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm cursor-pointer"
+          >
+            <Pencil className="w-4 h-4" />
+            Edit Client
+          </button>
           <Link
             href={`/clients/${id}/invoice`}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm"
@@ -293,6 +337,75 @@ export default function ClientLedgerPage({
                   className="px-4 py-2 rounded-lg bg-amber-400 text-slate-950 font-semibold text-sm"
                 >
                   {saving ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showEdit && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <h3 className="font-bold text-slate-900">Edit Client</h3>
+            <form onSubmit={handleEditClient} className="space-y-3">
+              <input
+                required
+                value={editForm.name}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                placeholder="Client Name *"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  value={editForm.companyName}
+                  onChange={(e) => setEditForm({ ...editForm, companyName: e.target.value })}
+                  placeholder="Company / Site"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                />
+                <input
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                  placeholder="Phone"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                />
+              </div>
+              <input
+                value={editForm.address}
+                onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                placeholder="Address"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  value={editForm.gstNumber}
+                  onChange={(e) => setEditForm({ ...editForm, gstNumber: e.target.value })}
+                  placeholder="GST #"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.creditLimit}
+                  onChange={(e) => setEditForm({ ...editForm, creditLimit: e.target.value })}
+                  placeholder="Credit Limit ₹"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowEdit(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-semibold text-sm"
+                >
+                  {saving ? "Saving..." : "Save Client"}
                 </button>
               </div>
             </form>

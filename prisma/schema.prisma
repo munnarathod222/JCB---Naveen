@@ -33,6 +33,7 @@ model Jcb {
   expenses           Expense[]
   assignedEmployees  Employee[]      @relation("AssignedJcb")
   driverAdvances     DriverAdvance[]
+  loan               JcbLoan?
 }
 
 model JcbImage {
@@ -272,7 +273,32 @@ model AppSetting {
   defaultHourlyRate Float    @default(1200)
   docAlertDays      Int      @default(30)
   upiId             String?
+  upiNumber         String?
+  upiQrUrl          String?
+  bankName          String?
+  accountHolder     String?
+  accountNumber     String?
+  ifscCode          String?
   updatedAt         DateTime @updatedAt
+}
+
+model JcbLoan {
+  id              String   @id @default(cuid())
+  jcbId           String   @unique
+  lenderName      String?
+  loanAmount      Float
+  interestRate    Float
+  tenureMonths    Int
+  emiAmount       Float
+  emiDay          Int
+  startDate       DateTime
+  endDate         DateTime
+  autoPostExpense Boolean  @default(true)
+  lastPostedMonth String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  jcb Jcb @relation(fields: [jcbId], references: [id], onDelete: Cascade)
 }
 
 model MediaFile {

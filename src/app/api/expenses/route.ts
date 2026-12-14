@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ensureDefaultExpenseCategories } from "@/lib/expenseCategories";
+import { syncDueEmisToExpenses } from "@/lib/emiSync";
 import { z } from "zod";
 
 const CATEGORY_SUBCATEGORIES: Record<string, string[]> = {
@@ -55,6 +56,7 @@ const createExpenseSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     await ensureDefaultExpenseCategories();
+    await syncDueEmisToExpenses();
 
     const month = req.nextUrl.searchParams.get("month") || "";
     const jcbId = req.nextUrl.searchParams.get("jcbId") || "";

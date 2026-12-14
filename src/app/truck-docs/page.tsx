@@ -13,7 +13,11 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { formatDate, getExpiryStatus } from "@/lib/format";
-import { compressImageFile, formatBytes } from "@/lib/compressImage";
+import {
+  compressImageFile,
+  combineFrontBackImages,
+  formatBytes,
+} from "@/lib/compressImage";
 import { MediaViewerModal, type MediaPreview } from "@/components/MediaViewerModal";
 
 type TruckDoc = {
@@ -41,6 +45,8 @@ export default function TruckDocsPage() {
   const [docType, setDocType] = useState("RC");
   const [title, setTitle] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
+  const [frontFile, setFrontFile] = useState<File | null>(null);
+  const [backFile, setBackFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -67,19 +73,28 @@ export default function TruckDocsPage() {
   const openUploadModal = (preselectJcbId?: string) => {
     if (preselectJcbId) setJcbId(preselectJcbId);
     else if (activeFolderId) setJcbId(activeFolderId);
+    setFrontFile(null);
+    setBackFile(null);
+    setError("");
     setShowAdd(true);
   };
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawFile = e.target.files?.[0];
-    if (!rawFile || !jcbId) return;
+  const handleUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!frontFile || !jcbId) {
+      setError("Please select a front file.");
+      return;
+    }
     setUploading(true);
     setError("");
     setNote("");
     try {
-      const { file, originalSize, compressedSize } = await compressImageFile(rawFile, "doc");
+      const result =
+        backFile && frontFile.type.startsWith("image/") && backFile.type.startsWith("image/")
+          ? await combineFrontBackImages(frontFile, backFile)
+          : await compressImageFile(frontFile, "doc");
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", result.file);
       fd.append("folder", "jcb-docs");
       const up = await fetch("/api/upload", { method: "POST", body: fd });
       const upData = await up.json();
@@ -92,7 +107,7 @@ export default function TruckDocsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           docType,
-          title: title || null,
+          title: title || (backFile ? `${docType} (Front & Back)` : null),
           fileUrl: upData.url,
           expiryDate: expiryDate || null,
         }),
@@ -101,16 +116,17 @@ export default function TruckDocsPage() {
         setError("Failed to save document record");
         return;
       }
-      if (compressedSize < originalSize) {
-        setNote(`Saved (${formatBytes(originalSize)} → ${formatBytes(compressedSize)})`);
-      }
+      setNote(
+        `Saved ${backFile ? "combined Front & Back " : ""}(${formatBytes(result.originalSize)} → ${formatBytes(result.compressedSize)})`
+      );
       setShowAdd(false);
       setTitle("");
       setExpiryDate("");
+      setFrontFile(null);
+      setBackFile(null);
       await loadAll();
     } finally {
       setUploading(false);
-      e.target.value = "";
     }
   };
 
@@ -344,7 +360,7 @@ export default function TruckDocsPage() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <h2 className="text-lg font-bold text-slate-900">Upload Truck Document</h2>
             {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>}
-            <div className="space-y-3">
+            <form onSubmit={handleUpload} className="space-y-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">JCB Machine *</label>
                 <select
@@ -397,27 +413,49 @@ export default function TruckDocsPage() {
                 />
               </div>
 
-              <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer">
-                <Upload className="w-4 h-4" />
-                {uploading ? "Compressing & Uploading..." : "Choose Photo / PDF to Upload"}
-                <input
-                  type="file"
-                  accept="image/*,.pdf"
-                  onChange={handleUpload}
-                  className="hidden"
-                  disabled={uploading}
-                />
-              </label>
-            </div>
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowAdd(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700"
-              >
-                Close
-              </button>
-            </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col items-center justify-center gap-1 p-3 rounded-xl border border-dashed border-slate-300 hover:border-amber-400 text-xs font-medium text-slate-700 cursor-pointer text-center">
+                  <Upload className="w-4 h-4 text-amber-600" />
+                  <span>{frontFile ? `Front: ${frontFile.name}` : "Front Image / PDF *"}</span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={(e) => setFrontFile(e.target.files?.[0] ?? null)}
+                    className="hidden"
+                  />
+                </label>
+                <label className="flex flex-col items-center justify-center gap-1 p-3 rounded-xl border border-dashed border-slate-300 hover:border-amber-400 text-xs font-medium text-slate-700 cursor-pointer text-center">
+                  <Upload className="w-4 h-4 text-slate-500" />
+                  <span>{backFile ? `Back: ${backFile.name}` : "Back Image (Optional)"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setBackFile(e.target.files?.[0] ?? null)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Picking both Front &amp; Back images automatically combines them into one single file.
+              </p>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAdd(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={uploading || !frontFile}
+                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50"
+                >
+                  {uploading ? "Combining & Uploading..." : "Upload Document"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

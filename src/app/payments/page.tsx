@@ -2,9 +2,22 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, IndianRupee, ArrowRight, MessageCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  IndianRupee,
+  ArrowRight,
+  MessageCircle,
+  Share2,
+  Download,
+  X,
+} from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { buildWhatsAppReminderUrl } from "@/lib/whatsapp";
+import {
+  buildPaymentReminderText,
+  buildWhatsAppReminderUrl,
+  type PaymentDetailsInfo,
+} from "@/lib/whatsapp";
 
 type DueTrip = {
   id: string;
@@ -36,10 +49,17 @@ export default function PaymentsAndLedgerPage() {
   const [tab, setTab] = useState<"dues" | "ledger">("dues");
   const [dueTrips, setDueTrips] = useState<DueTrip[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
-  const [settings, setSettings] = useState<{ upiId: string | null; companyName: string }>({
+  const [settings, setSettings] = useState<PaymentDetailsInfo>({
     upiId: null,
+    upiNumber: null,
+    upiQrUrl: null,
+    bankName: null,
+    accountHolder: null,
+    accountNumber: null,
+    ifscCode: null,
     companyName: "JCB Fleet Pro",
   });
+  const [requestTrip, setRequestTrip] = useState<{ trip: DueTrip; due: number } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [payModal, setPayModal] = useState<{
@@ -73,6 +93,12 @@ export default function PaymentsAndLedgerPage() {
         if (sData?.settings) {
           setSettings({
             upiId: sData.settings.upiId ?? null,
+            upiNumber: sData.settings.upiNumber ?? null,
+            upiQrUrl: sData.settings.upiQrUrl ?? null,
+            bankName: sData.settings.bankName ?? null,
+            accountHolder: sData.settings.accountHolder ?? null,
+            accountNumber: sData.settings.accountNumber ?? null,
+            ifscCode: sData.settings.ifscCode ?? null,
             companyName: sData.settings.companyName ?? "JCB Fleet Pro",
           });
         }
@@ -101,6 +127,48 @@ export default function PaymentsAndLedgerPage() {
     setPayAmount(String(dueAmount));
     setPayMode("UPI");
     setPayRef("");
+  };
+
+  const handleShareWithQr = async () => {
+    if (!requestTrip) return;
+    const { trip, due } = requestTrip;
+    const text = buildPaymentReminderText({
+      clientName: trip.client.name,
+      dueAmount: due,
+      jcbName: trip.jcb.name,
+      tripDate: trip.date,
+      workLocation: trip.workLocation,
+      workedHours: trip.workedHours,
+      ratePerHour: trip.ratePerHour,
+      ...settings,
+    });
+    if (settings.upiQrUrl && navigator.share) {
+      try {
+        const res = await fetch(settings.upiQrUrl);
+        const blob = await res.blob();
+        const file = new File([blob], "upi-qr.webp", { type: blob.type || "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text, title: "Payment Request" });
+          return;
+        }
+      } catch {
+        // Fallback to WhatsApp link
+      }
+    }
+    window.open(
+      buildWhatsAppReminderUrl({
+        phone: trip.client.phone,
+        clientName: trip.client.name,
+        dueAmount: due,
+        jcbName: trip.jcb.name,
+        tripDate: trip.date,
+        workLocation: trip.workLocation,
+        workedHours: trip.workedHours,
+        ratePerHour: trip.ratePerHour,
+        ...settings,
+      }),
+      "_blank"
+    );
   };
 
   const handleRecordPayment = async (e: React.FormEvent) => {
@@ -256,26 +324,14 @@ export default function PaymentsAndLedgerPage() {
                           <IndianRupee className="w-3.5 h-3.5" />
                           Collect
                         </button>
-                        <a
-                          href={buildWhatsAppReminderUrl({
-                            phone: t.client.phone,
-                            clientName: t.client.name,
-                            dueAmount: due,
-                            jcbName: t.jcb.name,
-                            tripDate: t.date,
-                            workLocation: t.workLocation,
-                            workedHours: t.workedHours,
-                            ratePerHour: t.ratePerHour,
-                            upiId: settings.upiId,
-                            companyName: settings.companyName,
-                          })}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => setRequestTrip({ trip: t, due })}
                           className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
-                          WhatsApp
-                        </a>
+                          Request
+                        </button>
                       </div>
                     </div>
                   );
@@ -349,27 +405,15 @@ export default function PaymentsAndLedgerPage() {
                                   <IndianRupee className="w-3 h-3" />
                                   Collect
                                 </button>
-                                <a
-                                  href={buildWhatsAppReminderUrl({
-                                    phone: t.client.phone,
-                                    clientName: t.client.name,
-                                    dueAmount: due,
-                                    jcbName: t.jcb.name,
-                                    tripDate: t.date,
-                                    workLocation: t.workLocation,
-                                    workedHours: t.workedHours,
-                                    ratePerHour: t.ratePerHour,
-                                    upiId: settings.upiId,
-                                    companyName: settings.companyName,
-                                  })}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                                  title="Send WhatsApp Reminder"
+                                <button
+                                  type="button"
+                                  onClick={() => setRequestTrip({ trip: t, due })}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                  title="Request Payment via WhatsApp & QR"
                                 >
                                   <MessageCircle className="w-3 h-3" />
-                                  WA
-                                </a>
+                                  Request
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -555,6 +599,94 @@ export default function PaymentsAndLedgerPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {requestTrip && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-slate-900">
+                Request Payment — {requestTrip.trip.client.name}
+              </h3>
+              <button
+                onClick={() => setRequestTrip(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
+              <span className="text-xs font-semibold text-amber-900">Balance Due</span>
+              <span className="text-lg font-bold text-slate-900">
+                {formatCurrency(requestTrip.due)}
+              </span>
+            </div>
+
+            {settings.upiQrUrl && (
+              <div className="flex flex-col items-center gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50">
+                <img
+                  src={settings.upiQrUrl}
+                  alt="UPI QR Code"
+                  className="w-40 h-40 object-contain rounded-lg bg-white p-1"
+                />
+                <a
+                  href={settings.upiQrUrl}
+                  download="upi-qr.webp"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download QR Image
+                </a>
+              </div>
+            )}
+
+            <pre className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap font-sans max-h-44 overflow-y-auto">
+              {buildPaymentReminderText({
+                clientName: requestTrip.trip.client.name,
+                dueAmount: requestTrip.due,
+                jcbName: requestTrip.trip.jcb.name,
+                tripDate: requestTrip.trip.date,
+                workLocation: requestTrip.trip.workLocation,
+                workedHours: requestTrip.trip.workedHours,
+                ratePerHour: requestTrip.trip.ratePerHour,
+                ...settings,
+              })}
+            </pre>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              {settings.upiQrUrl && (
+                <button
+                  type="button"
+                  onClick={handleShareWithQr}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4" />
+                  Share QR + Details
+                </button>
+              )}
+              <a
+                href={buildWhatsAppReminderUrl({
+                  phone: requestTrip.trip.client.phone,
+                  clientName: requestTrip.trip.client.name,
+                  dueAmount: requestTrip.due,
+                  jcbName: requestTrip.trip.jcb.name,
+                  tripDate: requestTrip.trip.date,
+                  workLocation: requestTrip.trip.workLocation,
+                  workedHours: requestTrip.trip.workedHours,
+                  ratePerHour: requestTrip.trip.ratePerHour,
+                  ...settings,
+                })}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Open WhatsApp
+              </a>
+            </div>
           </div>
         </div>
       )}

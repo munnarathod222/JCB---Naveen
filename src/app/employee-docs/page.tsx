@@ -1,10 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Plus, FileText, Eye, Trash2, Upload } from "lucide-react";
+import {
+  Plus,
+  FileText,
+  Eye,
+  Trash2,
+  Upload,
+  Folder,
+  FolderOpen,
+  ArrowLeft,
+  AlertTriangle,
+} from "lucide-react";
 import { formatDate, getExpiryStatus } from "@/lib/format";
-import { compressImageFile, formatBytes } from "@/lib/compressImage";
+import {
+  compressImageFile,
+  combineFrontBackImages,
+  formatBytes,
+} from "@/lib/compressImage";
 import { MediaViewerModal, type MediaPreview } from "@/components/MediaViewerModal";
 
 type EmpDoc = {
@@ -17,13 +30,13 @@ type EmpDoc = {
   employee: { id: string; name: string; role: string };
 };
 
-type EmpOpt = { id: string; name: string; role: string };
+type EmpOpt = { id: string; name: string; role: string; photoUrl?: string | null };
 
 export default function EmployeeDocsPage() {
   const [docs, setDocs] = useState<EmpDoc[]>([]);
   const [employees, setEmployees] = useState<EmpOpt[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filterEmp, setFilterEmp] = useState("");
+  const [activeFolderId, setActiveFolderId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState("");
   const [preview, setPreview] = useState<MediaPreview | null>(null);
 
@@ -32,6 +45,8 @@ export default function EmployeeDocsPage() {
   const [docType, setDocType] = useState("DRIVING_LICENSE");
   const [title, setTitle] = useState("");
   const [expiryDate, setExpiryDate] = useState("");
+  const [frontFile, setFrontFile] = useState<File | null>(null);
+  const [backFile, setBackFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -58,29 +73,45 @@ export default function EmployeeDocsPage() {
     loadAll();
   }, []);
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawFile = e.target.files?.[0];
-    if (!rawFile || !employeeId) return;
+  const openUploadModal = (preselectEmpId?: string) => {
+    if (preselectEmpId) setEmployeeId(preselectEmpId);
+    else if (activeFolderId) setEmployeeId(activeFolderId);
+    setFrontFile(null);
+    setBackFile(null);
+    setError("");
+    setShowAdd(true);
+  };
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!frontFile || !employeeId) {
+      setError("Please select a front file.");
+      return;
+    }
     setUploading(true);
     setError("");
     setNote("");
     try {
-      const { file, originalSize, compressedSize } = await compressImageFile(rawFile, "doc");
+      const result =
+        backFile && frontFile.type.startsWith("image/") && backFile.type.startsWith("image/")
+          ? await combineFrontBackImages(frontFile, backFile)
+          : await compressImageFile(frontFile, "doc");
+
       const fd = new FormData();
-      fd.append("file", file);
-      fd.append("folder", "employee-docs");
+      fd.append("file", result.file);
       const up = await fetch("/api/upload", { method: "POST", body: fd });
       const upData = await up.json();
       if (!up.ok) {
         setError(upData.error || "Upload failed");
         return;
       }
+
       const res = await fetch(`/api/employees/${employeeId}/documents`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           docType,
-          title: title || null,
+          title: title || (backFile ? `${docType.replace("_", " ")} (Front & Back)` : null),
           fileUrl: upData.url,
           expiryDate: expiryDate || null,
         }),
@@ -89,16 +120,18 @@ export default function EmployeeDocsPage() {
         setError("Failed to save document record");
         return;
       }
-      if (compressedSize < originalSize) {
-        setNote(`Saved (${formatBytes(originalSize)} → ${formatBytes(compressedSize)})`);
-      }
+
+      setNote(
+        `Saved ${backFile ? "combined Front & Back " : ""}(${formatBytes(result.originalSize)} → ${formatBytes(result.compressedSize)})`
+      );
       setShowAdd(false);
       setTitle("");
       setExpiryDate("");
+      setFrontFile(null);
+      setBackFile(null);
       await loadAll();
     } finally {
       setUploading(false);
-      e.target.value = "";
     }
   };
 
@@ -110,8 +143,9 @@ export default function EmployeeDocsPage() {
     await loadAll();
   };
 
-  const filtered = docs.filter((d) => {
-    if (filterEmp && d.employeeId !== filterEmp) return false;
+  const activeEmp = employees.find((e) => e.id === activeFolderId) || null;
+  const folderDocs = docs.filter((d) => {
+    if (d.employeeId !== activeFolderId) return false;
     if (filterType && d.docType !== filterType) return false;
     return true;
   });
@@ -122,11 +156,11 @@ export default function EmployeeDocsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Employee Docs</h1>
           <p className="text-sm text-slate-500">
-            All Driving Licenses, Aadhaar Cards, PAN Cards, and staff documents in one place.
+            Organized by employee folder — supports Front &amp; Back combined uploads.
           </p>
         </div>
         <button
-          onClick={() => setShowAdd(true)}
+          onClick={() => openUploadModal()}
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm shadow-xs cursor-pointer"
         >
           <Plus className="w-4 h-4" />
@@ -140,110 +174,187 @@ export default function EmployeeDocsPage() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-white border border-slate-200 rounded-2xl p-4">
-        <select
-          value={filterEmp}
-          onChange={(e) => setFilterEmp(e.target.value)}
-          className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50"
-        >
-          <option value="">All Employees</option>
-          {employees.map((emp) => (
-            <option key={emp.id} value={emp.id}>
-              {emp.name} ({emp.role})
-            </option>
-          ))}
-        </select>
-        <select
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-          className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50"
-        >
-          <option value="">All Document Types</option>
-          <option value="DRIVING_LICENSE">Driving License</option>
-          <option value="AADHAAR">Aadhaar Card</option>
-          <option value="PAN">PAN Card</option>
-          <option value="OTHER">Other</option>
-        </select>
-      </div>
-
-      {/* List */}
       {loading ? (
-        <div className="p-8 text-sm text-slate-500">Loading employee documents...</div>
-      ) : filtered.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-          <FileText className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <p className="text-sm text-slate-500">No employee documents found.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filtered.map((doc) => {
-            const exp = getExpiryStatus(doc.expiryDate);
-            return (
-              <div
-                key={doc.id}
-                className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs flex flex-col justify-between"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800">
-                      {doc.docType.replace("_", " ")}
-                    </span>
-                    <Link
-                      href={`/employees/${doc.employee.id}`}
-                      className="block font-bold text-slate-900 mt-2 hover:text-amber-600"
-                    >
-                      {doc.employee.name}
-                    </Link>
-                    <div className="text-xs text-slate-500">
-                      {doc.employee.role} {doc.title ? `• ${doc.title}` : ""}
-                    </div>
+        <div className="p-8 text-sm text-slate-500">Loading employee folders...</div>
+      ) : !activeFolderId ? (
+        employees.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
+            <Folder className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+            <p className="text-sm text-slate-500">No employees added yet.</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {employees.map((emp) => {
+              const empDocs = docs.filter((d) => d.employeeId === emp.id);
+              const alertCount = empDocs.filter((d) => {
+                const st = getExpiryStatus(d.expiryDate);
+                return st.tone === "expired" || st.tone === "warning";
+              }).length;
+
+              return (
+                <button
+                  key={emp.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveFolderId(emp.id);
+                    setFilterType("");
+                  }}
+                  className="group text-left bg-white border border-slate-200 hover:border-amber-400 hover:shadow-md rounded-2xl p-5 transition-all cursor-pointer flex flex-col justify-between space-y-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    {emp.photoUrl ? (
+                      <img
+                        src={emp.photoUrl}
+                        alt={emp.name}
+                        className="w-12 h-12 rounded-2xl object-cover border border-slate-200"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 group-hover:bg-amber-400 group-hover:text-slate-950 flex items-center justify-center transition-colors">
+                        <Folder className="w-6 h-6" />
+                      </div>
+                    )}
+                    {alertCount > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">
+                        <AlertTriangle className="w-3 h-3" />
+                        {alertCount} alert
+                      </span>
+                    )}
                   </div>
-                  {exp.tone !== "none" && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                        exp.tone === "expired"
-                          ? "bg-red-100 text-red-700"
-                          : exp.tone === "warning"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-emerald-100 text-emerald-700"
-                      }`}
-                    >
-                      {exp.label}
+
+                  <div>
+                    <h2 className="font-bold text-slate-900 text-base group-hover:text-amber-700">
+                      {emp.name}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">{emp.role}</p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span>
+                      <strong className="text-slate-800">{empDocs.length}</strong>{" "}
+                      document{empDocs.length === 1 ? "" : "s"}
                     </span>
-                  )}
-                </div>
-
-                <div className="text-xs text-slate-500">
-                  Expiry Date: <strong className="text-slate-700">{formatDate(doc.expiryDate)}</strong>
-                </div>
-
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPreview({
-                        url: doc.fileUrl,
-                        title: `${doc.employee.name} — ${doc.docType}`,
-                      })
-                    }
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    View Doc
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(doc)}
-                    className="p-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50"
-                    title="Delete document"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <span className="font-semibold text-amber-700 group-hover:underline">
+                      Open Folder →
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveFolderId(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                All Folders
+              </button>
+              <div className="flex items-center gap-2">
+                <FolderOpen className="w-5 h-5 text-amber-500" />
+                <div>
+                  <div className="font-bold text-slate-900 text-sm">{activeEmp?.name}</div>
+                  <div className="text-xs text-slate-500">{activeEmp?.role}</div>
                 </div>
               </div>
-            );
-          })}
+            </div>
+
+            <select
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+              className="px-3 py-2 border border-slate-200 rounded-xl text-sm bg-slate-50"
+            >
+              <option value="">All Document Types</option>
+              <option value="DRIVING_LICENSE">Driving License</option>
+              <option value="AADHAAR">Aadhaar Card</option>
+              <option value="PAN">PAN Card</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+
+          {folderDocs.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center space-y-3">
+              <FileText className="w-10 h-10 text-slate-400 mx-auto" />
+              <p className="text-sm text-slate-500">No documents in this folder yet.</p>
+              <button
+                type="button"
+                onClick={() => openUploadModal(activeFolderId)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-xs"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Upload to {activeEmp?.name}
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {folderDocs.map((doc) => {
+                const exp = getExpiryStatus(doc.expiryDate);
+                return (
+                  <div
+                    key={doc.id}
+                    className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs flex flex-col justify-between"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800">
+                          {doc.docType.replace("_", " ")}
+                        </span>
+                        <div className="font-bold text-slate-900 mt-2 text-sm">
+                          {doc.title || `${doc.docType.replace("_", " ")} Document`}
+                        </div>
+                      </div>
+                      {exp.tone !== "none" && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                            exp.tone === "expired"
+                              ? "bg-red-100 text-red-700"
+                              : exp.tone === "warning"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-emerald-100 text-emerald-700"
+                          }`}
+                        >
+                          {exp.label}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-xs text-slate-500">
+                      Expiry Date:{" "}
+                      <strong className="text-slate-700">{formatDate(doc.expiryDate)}</strong>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreview({
+                            url: doc.fileUrl,
+                            title: `${doc.employee.name} — ${doc.docType}`,
+                          })
+                        }
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        View Doc
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(doc)}
+                        className="p-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50"
+                        title="Delete document"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -252,7 +363,7 @@ export default function EmployeeDocsPage() {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <h2 className="text-lg font-bold text-slate-900">Upload Employee Document</h2>
             {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>}
-            <div className="space-y-3">
+            <form onSubmit={handleUploadSubmit} className="space-y-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Employee *</label>
                 <select
@@ -303,27 +414,49 @@ export default function EmployeeDocsPage() {
                 />
               </div>
 
-              <label className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer">
-                <Upload className="w-4 h-4" />
-                {uploading ? "Compressing & Uploading..." : "Choose Photo / PDF to Upload"}
-                <input
-                  type="file"
-                  accept="image/*,.pdf"
-                  onChange={handleUpload}
-                  className="hidden"
-                  disabled={uploading}
-                />
-              </label>
-            </div>
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowAdd(false)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700"
-              >
-                Close
-              </button>
-            </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="flex flex-col items-center justify-center gap-1 p-3 rounded-xl border border-dashed border-slate-300 hover:border-amber-400 text-xs font-medium text-slate-700 cursor-pointer text-center">
+                  <Upload className="w-4 h-4 text-amber-600" />
+                  <span>{frontFile ? `Front: ${frontFile.name}` : "Front Image / PDF *"}</span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={(e) => setFrontFile(e.target.files?.[0] ?? null)}
+                    className="hidden"
+                  />
+                </label>
+                <label className="flex flex-col items-center justify-center gap-1 p-3 rounded-xl border border-dashed border-slate-300 hover:border-amber-400 text-xs font-medium text-slate-700 cursor-pointer text-center">
+                  <Upload className="w-4 h-4 text-slate-500" />
+                  <span>{backFile ? `Back: ${backFile.name}` : "Back Image (Optional)"}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => setBackFile(e.target.files?.[0] ?? null)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Picking both Front &amp; Back images automatically combines them into one single file.
+              </p>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAdd(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={uploading || !frontFile}
+                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50"
+                >
+                  {uploading ? "Combining & Uploading..." : "Upload Document"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

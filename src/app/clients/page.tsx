@@ -13,6 +13,7 @@ import {
   IndianRupee,
   Crown,
   Repeat,
+  Pencil,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 
@@ -39,6 +40,7 @@ export default function ClientsPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [editingClientId, setEditingClientId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -65,22 +67,39 @@ export default function ClientsPage() {
     loadClients();
   }, []);
 
+  const openEditClient = (c: ClientItem) => {
+    setEditingClientId(c.id);
+    setError("");
+    setForm({
+      name: c.name,
+      companyName: c.companyName ?? "",
+      phone: c.phone ?? "",
+      address: c.address ?? "",
+      gstNumber: c.gstNumber ?? "",
+      creditLimit: String(c.creditLimit ?? 50000),
+    });
+    setShowAdd(true);
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const res = await fetch("/api/clients", {
-        method: "POST",
+      const url = editingClientId ? `/api/clients/${editingClientId}` : "/api/clients";
+      const method = editingClientId ? "PATCH" : "POST";
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to add client");
+        setError(data.error || "Failed to save client");
         return;
       }
       setShowAdd(false);
+      setEditingClientId(null);
       setForm({ name: "", companyName: "", phone: "", address: "", gstNumber: "", creditLimit: "50000" });
       await loadClients();
     } finally {
@@ -129,7 +148,11 @@ export default function ClientsPage() {
           </p>
         </div>
         <button
-          onClick={() => setShowAdd(true)}
+          onClick={() => {
+            setEditingClientId(null);
+            setForm({ name: "", companyName: "", phone: "", address: "", gstNumber: "", creditLimit: "50000" });
+            setShowAdd(true);
+          }}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm shadow-sm transition-all cursor-pointer"
         >
           <Plus className="w-4 h-4" />
@@ -265,13 +288,22 @@ export default function ClientsPage() {
                       <p className="text-xs font-medium text-slate-500">{c.companyName}</p>
                     )}
                   </div>
-                  <button
-                    onClick={() => handleDelete(c.id, c.name)}
-                    className="p-1.5 rounded-lg text-slate-300 hover:text-red-600 hover:bg-red-50 transition-colors"
-                    title="Delete client"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={() => openEditClient(c)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                      title="Edit client"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(c.id, c.name)}
+                      className="p-1.5 rounded-lg text-slate-300 hover:text-red-600 hover:bg-red-50 transition-colors"
+                      title="Delete client"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-1 text-xs text-slate-500 pt-1">
@@ -347,7 +379,9 @@ export default function ClientsPage() {
       {showAdd && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <h2 className="text-lg font-bold text-slate-900">Add New Client</h2>
+            <h2 className="text-lg font-bold text-slate-900">
+              {editingClientId ? "Edit Client" : "Add New Client"}
+            </h2>
             {error && <div className="p-3 rounded-xl bg-red-50 text-red-700 text-sm">{error}</div>}
             <form onSubmit={handleCreate} className="space-y-3">
               <div>

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Calculator, UserPlus, Trash2, AlertCircle } from "lucide-react";
-import { formatCurrency, formatDate, formatHours } from "@/lib/format";
+import { Plus, Calculator, UserPlus, Trash2, AlertCircle, Pencil } from "lucide-react";
+import { formatCurrency, formatDate, formatHours, toInputDate } from "@/lib/format";
 
 type JcbOpt = { id: string; name: string; registrationNumber: string };
 type EmpOpt = { id: string; name: string; assignedJcbId?: string | null };
@@ -45,6 +45,7 @@ export default function TripLogsPage() {
 
   const [filterStatus, setFilterStatus] = useState("");
   const [showAddTrip, setShowAddTrip] = useState(false);
+  const [editingTripId, setEditingTripId] = useState<string | null>(null);
   const [showAddClient, setShowAddClient] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -145,13 +146,39 @@ export default function TripLogsPage() {
   const calculatedRevenue =
     Math.round(Number(form.workedHours || 0) * Number(form.ratePerHour || 0) * 100) / 100;
 
+  const openEditTrip = (t: TripItem) => {
+    setEditingTripId(t.id);
+    setError("");
+    setForm({
+      jcbId: t.jcb.id,
+      employeeId: t.employee?.id ?? "",
+      clientId: t.client.id,
+      date: toInputDate(t.date),
+      workLocation: t.workLocation ?? "",
+      startReading: "",
+      endReading: "",
+      workedHours: String(t.workedHours),
+      ratePerHour: String(t.ratePerHour),
+      driverBhatta: String(t.driverBhatta),
+      brokerName: t.brokerName ?? "",
+      brokerCommission: String(t.brokerCommission ?? 0),
+      paymentStatus: t.paymentStatus,
+      paidAmount: String(t.paidAmount),
+      dueDate: toInputDate(t.dueDate),
+      notes: t.notes ?? "",
+    });
+    setShowAddTrip(true);
+  };
+
   const handleCreateTrip = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const res = await fetch("/api/trips", {
-        method: "POST",
+      const url = editingTripId ? `/api/trips/${editingTripId}` : "/api/trips";
+      const method = editingTripId ? "PATCH" : "POST";
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
@@ -169,10 +196,11 @@ export default function TripLogsPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed to log trip");
+        setError(data.error || "Failed to save trip");
         return;
       }
       setShowAddTrip(false);
+      setEditingTripId(null);
       setForm((f) => ({
         ...f,
         workLocation: "",
@@ -225,7 +253,10 @@ export default function TripLogsPage() {
           </p>
         </div>
         <button
-          onClick={() => setShowAddTrip(true)}
+          onClick={() => {
+            setEditingTripId(null);
+            setShowAddTrip(true);
+          }}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer"
         >
           <Plus className="w-4 h-4" />
@@ -332,6 +363,13 @@ export default function TripLogsPage() {
                           </span>
                         )}
                         <button
+                          onClick={() => openEditTrip(t)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+                          title="Edit trip"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => handleDeleteTrip(t.id)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
                           title="Delete trip"
@@ -419,7 +457,14 @@ export default function TripLogsPage() {
                               {t.paymentStatus}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => openEditTrip(t)}
+                              className="p-1.5 text-slate-500 hover:text-slate-900 mr-1"
+                              title="Edit trip"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => handleDeleteTrip(t.id)}
                               className="p-1.5 text-slate-400 hover:text-red-600"
@@ -443,7 +488,9 @@ export default function TripLogsPage() {
       {showAddTrip && (
         <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4 my-8">
-            <h2 className="text-lg font-bold text-slate-900">Log Working Hours &amp; Revenue</h2>
+            <h2 className="text-lg font-bold text-slate-900">
+              {editingTripId ? "Edit Trip Log" : "Log Working Hours & Revenue"}
+            </h2>
             {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
             <form onSubmit={handleCreateTrip} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
