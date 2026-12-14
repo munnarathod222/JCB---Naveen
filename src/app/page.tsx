@@ -22,6 +22,14 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { buildWhatsAppReminderUrl } from "@/lib/whatsapp";
 
 type DashboardData = {
+  today?: {
+    revenue: number;
+    hours: number;
+    tripsCount: number;
+    expenses: number;
+    collected: number;
+    net: number;
+  };
   kpis: {
     totalRevenue: number;
     pendingDues: number;
@@ -92,11 +100,18 @@ export default function DashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadDashboard = () => {
     fetch("/api/dashboard")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setData(d))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadDashboard();
+    const handler = () => loadDashboard();
+    window.addEventListener("jcb:data-updated", handler);
+    return () => window.removeEventListener("jcb:data-updated", handler);
   }, []);
 
   if (loading) {
@@ -165,6 +180,64 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+
+      {/* Today's Business Snapshot */}
+      {data.today && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Today&apos;s Business ({formatDate(new Date())})
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-3.5 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-medium text-amber-900">
+                Today&apos;s Business
+              </div>
+              <div className="text-lg sm:text-xl font-bold text-slate-900 mt-1 truncate">
+                {formatCurrency(data.today.revenue)}
+              </div>
+              <div className="text-[11px] text-amber-800 mt-0.5">
+                {data.today.hours} hrs • {data.today.tripsCount} trip(s)
+              </div>
+            </div>
+
+            <div className="bg-rose-50/60 border border-rose-200 rounded-2xl p-3.5 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-medium text-rose-900">
+                Today&apos;s Expenses
+              </div>
+              <div className="text-lg sm:text-xl font-bold text-rose-700 mt-1 truncate">
+                {formatCurrency(data.today.expenses)}
+              </div>
+              <div className="text-[11px] text-rose-700/80 mt-0.5">Spent today</div>
+            </div>
+
+            <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-3.5 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-medium text-emerald-900">
+                Today&apos;s Collections
+              </div>
+              <div className="text-lg sm:text-xl font-bold text-emerald-700 mt-1 truncate">
+                {formatCurrency(data.today.collected)}
+              </div>
+              <div className="text-[11px] text-emerald-800/80 mt-0.5">Received today</div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500">
+                Today&apos;s Net
+              </div>
+              <div
+                className={`text-lg sm:text-xl font-bold mt-1 truncate ${
+                  data.today.net >= 0 ? "text-emerald-700" : "text-red-600"
+                }`}
+              >
+                {formatCurrency(data.today.net)}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">Business − Expenses</div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Bento KPI Grid (2-col on mobile, 5-col on desktop) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">

@@ -7,7 +7,7 @@ import { syncDueEmisToExpenses } from "@/lib/emiSync";
 export async function GET() {
   try {
     await syncDueEmisToExpenses();
-    const [jcbs, trips, expenses, jcbDocs, empDocs, recentTrips, settings] = await Promise.all([
+    const [jcbs, trips, expenses, jcbDocs, empDocs, recentTrips, settings, todayPayments] = await Promise.all([
       prisma.jcb.findMany({
         select: {
           id: true,
@@ -36,7 +36,7 @@ export async function GET() {
           jcb: { select: { name: true } },
         },
       }),
-      prisma.expense.findMany({ select: { amount: true, category: true } }),
+      prisma.expense.findMany({ select: { amount: true, category: true, date: true } }),
       prisma.jcbDocument.findMany({
         where: { expiryDate: { not: null } },
         include: { jcb: { select: { id: true, name: true } } },
@@ -54,7 +54,19 @@ export async function GET() {
         take: 5,
       }),
       prisma.appSetting.findUnique({ where: { id: "default" } }),
+      prisma.payment.findMany({ select: { amount: true, date: true } }),
     ]);
+
+    const todayKey = new Date().toISOString().split("T")[0];
+    const isToday = (d: Date) => new Date(d).toISOString().split("T")[0] === todayKey;
+
+    const todaysTripsList = trips.filter((t) => isToday(t.date));
+    const todayRevenue = todaysTripsList.reduce((s, t) => s + t.totalRevenue, 0);
+    const todayHours = Math.round(todaysTripsList.reduce((s, t) => s + t.workedHours, 0) * 10) / 10;
+    const todayExpenses = expenses.filter((e) => isToday(e.date)).reduce((s, e) => s + e.amount, 0);
+    const todayCollected = todayPayments
+      .filter((p) => isToday(p.date))
+      .reduce((s, p) => s + p.amount, 0);
 
     const totalRevenue = trips.reduce((s, t) => s + t.totalRevenue, 0);
     const totalCollected = trips.reduce((s, t) => s + t.paidAmount, 0);
@@ -131,6 +143,14 @@ export async function GET() {
       }));
 
     return NextResponse.json({
+      today: {
+        revenue: todayRevenue,
+        hours: todayHours,
+        tripsCount: todaysTripsList.length,
+        expenses: todayExpenses,
+        collected: todayCollected,
+        net: todayRevenue - todayExpenses,
+      },
       kpis: {
         totalRevenue,
         pendingDues,
