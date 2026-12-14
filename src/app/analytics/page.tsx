@@ -597,7 +597,7 @@ export default function AnalyticsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-7 sm:grid-cols-10 lg:grid-cols-16 gap-2">
+            <div className="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-16 gap-1.5 sm:gap-2">
               {heatmapDays.map((d) => {
                 const bg =
                   d.hours === 0

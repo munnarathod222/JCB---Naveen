@@ -307,11 +307,11 @@ export default function ExpensesPage() {
             Click any monthly category tile to filter the ledger. Add custom categories in Settings.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full sm:w-auto">
           <select
             value={filterJcb}
             onChange={(e) => setFilterJcb(e.target.value)}
-            className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm font-medium"
+            className="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs sm:text-sm font-medium"
           >
             <option value="ALL">All Machines</option>
             {jcbs.map((j) => (
@@ -324,11 +324,11 @@ export default function ExpensesPage() {
             type="month"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
-            className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm font-medium"
+            className="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-xl bg-white text-xs sm:text-sm font-medium"
           />
           <button
             onClick={() => setShowAdd(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer"
+            className="col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Add Expense

@@ -125,32 +125,32 @@ export default function ClientLedgerPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
           <div className="text-xs text-slate-500">Total Billed</div>
-          <div className="text-xl font-bold text-slate-900 mt-1">
+          <div className="text-base sm:text-xl font-bold text-slate-900 mt-1 truncate">
             {formatCurrency(data.summary.totalBilled)}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
           <div className="text-xs text-slate-500">Total Paid</div>
-          <div className="text-xl font-bold text-emerald-700 mt-1">
+          <div className="text-base sm:text-xl font-bold text-emerald-700 mt-1 truncate">
             {formatCurrency(data.summary.totalPaid)}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
           <div className="text-xs text-slate-500">Balance Due</div>
           <div
-            className={`text-xl font-bold mt-1 ${
+            className={`text-base sm:text-xl font-bold mt-1 truncate ${
               data.summary.balanceDue > 0 ? "text-red-600" : "text-emerald-600"
             }`}
           >
             {formatCurrency(data.summary.balanceDue)}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
           <div className="text-xs text-slate-500">Advance Wallet</div>
-          <div className="text-xl font-bold text-amber-700 mt-1">
+          <div className="text-base sm:text-xl font-bold text-amber-700 mt-1 truncate">
             {formatCurrency(data.summary.advanceBalance)}
           </div>
         </div>

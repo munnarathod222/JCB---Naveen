@@ -311,7 +311,7 @@ export default function JcbDetailPage({
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Running Hours (hrs)
@@ -719,44 +719,80 @@ export default function JcbDetailPage({
         {jcb.tripLogs.length === 0 ? (
           <p className="text-sm text-slate-400">No trips logged for this machine yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-left text-xs text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3">Client</th>
-                  <th className="py-2 pr-3">Operator</th>
-                  <th className="py-2 pr-3">Hours</th>
-                  <th className="py-2 pr-3">Revenue</th>
-                  <th className="py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {jcb.tripLogs.map((t) => (
-                  <tr key={t.id}>
-                    <td className="py-2 pr-3">{formatDate(t.date)}</td>
-                    <td className="py-2 pr-3 font-medium">{t.client.name}</td>
-                    <td className="py-2 pr-3 text-slate-600">{t.employee?.name ?? "—"}</td>
-                    <td className="py-2 pr-3">{formatHours(t.workedHours)}</td>
-                    <td className="py-2 pr-3 font-semibold">{formatCurrency(t.totalRevenue)}</td>
-                    <td className="py-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                          t.paymentStatus === "PAID"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : t.paymentStatus === "PARTIAL"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-red-100 text-red-700"
-                        }`}
-                      >
-                        {t.paymentStatus}
-                      </span>
-                    </td>
+          <>
+            {/* Mobile Cards */}
+            <div className="md:hidden space-y-2.5">
+              {jcb.tripLogs.map((t) => (
+                <div
+                  key={t.id}
+                  className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900">{t.client.name}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        t.paymentStatus === "PAID"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : t.paymentStatus === "PARTIAL"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {t.paymentStatus}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>
+                      {formatDate(t.date)} • {t.employee?.name ?? "No driver"}
+                    </span>
+                    <span className="font-bold text-slate-900">
+                      {formatHours(t.workedHours)} • {formatCurrency(t.totalRevenue)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Client</th>
+                    <th className="py-2 pr-3">Operator</th>
+                    <th className="py-2 pr-3">Hours</th>
+                    <th className="py-2 pr-3">Revenue</th>
+                    <th className="py-2">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {jcb.tripLogs.map((t) => (
+                    <tr key={t.id}>
+                      <td className="py-2 pr-3">{formatDate(t.date)}</td>
+                      <td className="py-2 pr-3 font-medium">{t.client.name}</td>
+                      <td className="py-2 pr-3 text-slate-600">{t.employee?.name ?? "—"}</td>
+                      <td className="py-2 pr-3">{formatHours(t.workedHours)}</td>
+                      <td className="py-2 pr-3 font-semibold">{formatCurrency(t.totalRevenue)}</td>
+                      <td className="py-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                            t.paymentStatus === "PAID"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : t.paymentStatus === "PARTIAL"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-red-100 text-red-700"
+                          }`}
+                        >
+                          {t.paymentStatus}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

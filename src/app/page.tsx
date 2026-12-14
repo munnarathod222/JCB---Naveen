@@ -278,7 +278,7 @@ export default function DashboardPage() {
                 return (
                   <div
                     key={d.id}
-                    className="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-red-50/80 border border-red-200/80"
+                    className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3.5 rounded-xl bg-red-50/80 border border-red-200/80"
                   >
                     <Link href={`/clients/${d.clientId}`} className="min-w-0 flex-1">
                       <div className="text-sm font-semibold text-red-900 truncate">
