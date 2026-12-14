@@ -24,6 +24,7 @@ import {
   IndianRupee,
   PieChart,
   Calculator,
+  FileSpreadsheet,
 } from "lucide-react";
 import { QuickActionDrawers, type QuickDrawerType } from "@/components/QuickActionDrawers";
 
@@ -40,6 +41,7 @@ const NAV_ITEMS = [
   { href: "/emi", label: "EMI Calculator", icon: Calculator },
   { href: "/analytics", label: "ROI & Breakeven", icon: BarChart3 },
   { href: "/analysis", label: "Business Analysis", icon: PieChart },
+  { href: "/reports", label: "Reports", icon: FileSpreadsheet },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -77,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex bg-[#F8FAFC] text-slate-900">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:flex-col bg-[#0B1120] text-slate-100 shrink-0 border-r border-slate-800/80 sticky top-0 h-screen">
+      <aside className="hidden md:flex md:w-64 md:flex-col bg-[#0B1120] text-slate-100 shrink-0 border-r border-slate-800/80 sticky top-0 h-screen print:hidden">
         <div className="h-16 flex items-center gap-3 px-5 border-b border-slate-800/80">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 flex items-center justify-center shadow-sm shadow-amber-500/20">
             <HardHat className="w-5 h-5" />
@@ -184,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="h-14 sm:h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30">
+        <header className="h-14 sm:h-16 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between px-4 sm:px-6 lg:px-8 sticky top-0 z-30 print:hidden">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               onClick={() => setMobileOpen(true)}
@@ -255,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Sticky Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 h-16 px-1 shadow-lg"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 h-16 px-1 shadow-lg print:hidden"
       >
         {MOBILE_TABS.map((tab) => {
           const Icon = tab.icon;
