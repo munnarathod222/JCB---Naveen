@@ -16,6 +16,7 @@ const loginSchema = z.object({
 
 // Simple in-memory brute-force protection: max 5 failed attempts per 15 min
 const attempts = new Map<string, { count: number; resetAt: number }>();
+let authInitialized = false;
 
 function getRateKey(req: NextRequest, username: string) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -24,8 +25,6 @@ function getRateKey(req: NextRequest, username: string) {
 
 export async function POST(req: NextRequest) {
   try {
-    await ensureDefaultUserAndSettings();
-
     const body = await req.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
@@ -48,7 +47,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = await prisma.user.findUnique({ where: { username } });
+    let user = await prisma.user.findUnique({ where: { username } });
+    if (!user && !authInitialized) {
+      await ensureDefaultUserAndSettings();
+      authInitialized = true;
+      user = await prisma.user.findUnique({ where: { username } });
+    } else {
+      authInitialized = true;
+    }
 
     if (!user || !verifyPassword(parsed.data.password, user.passwordHash)) {
       const nextCount = entry && entry.resetAt > now ? entry.count + 1 : 1;
@@ -68,7 +74,8 @@ export async function POST(req: NextRequest) {
       role: user.role,
     });
 
-    await logAudit({
+    // Non-blocking audit log so login returns immediately
+    void logAudit({
       action: "LOGIN",
       entityType: "User",
       entityId: user.id,
