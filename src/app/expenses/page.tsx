@@ -265,6 +265,33 @@ export default function ExpensesPage() {
     }
   };
 
+  const handleAttachBillToExisting = async (
+    expenseId: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
+    setUploading(true);
+    try {
+      const { file } = await compressImageFile(rawFile, "bill");
+      const fd = new FormData();
+      fd.append("file", file);
+      const up = await fetch("/api/upload", { method: "POST", body: fd });
+      if (up.ok) {
+        const { url } = await up.json();
+        await fetch(`/api/expenses/${expenseId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ receiptUrl: url }),
+        });
+        await loadData();
+      }
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  };
+
   const handleDelete = async (id: string) => {
     if (!confirm("Delete this expense?")) return;
     await fetch(`/api/expenses/${id}`, { method: "DELETE" });
@@ -417,7 +444,7 @@ export default function ExpensesPage() {
                     </div>
                   )}
                   <div className="flex items-center justify-end gap-2 pt-1">
-                    {ex.receiptUrl && (
+                    {ex.receiptUrl ? (
                       <button
                         type="button"
                         onClick={() =>
@@ -431,6 +458,17 @@ export default function ExpensesPage() {
                         <Eye className="w-3.5 h-3.5" />
                         View Bill
                       </button>
+                    ) : (
+                      <label className="inline-flex items-center gap-1 text-xs font-medium text-slate-700 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 cursor-pointer">
+                        <Upload className="w-3.5 h-3.5" />
+                        Attach Bill
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          onChange={(e) => handleAttachBillToExisting(ex.id, e)}
+                          className="hidden"
+                        />
+                      </label>
                     )}
                     <button
                       onClick={() => handleDelete(ex.id)}
@@ -482,7 +520,7 @@ export default function ExpensesPage() {
                           {formatCurrency(ex.amount)}
                         </td>
                         <td className="py-3 px-4 text-right whitespace-nowrap">
-                          {ex.receiptUrl && (
+                          {ex.receiptUrl ? (
                             <button
                               type="button"
                               onClick={() =>
@@ -497,6 +535,17 @@ export default function ExpensesPage() {
                               <Eye className="w-3.5 h-3.5" />
                               Bill
                             </button>
+                          ) : (
+                            <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 cursor-pointer mr-1">
+                              <Upload className="w-3.5 h-3.5" />
+                              + Bill
+                              <input
+                                type="file"
+                                accept="image/*,.pdf"
+                                onChange={(e) => handleAttachBillToExisting(ex.id, e)}
+                                className="hidden"
+                              />
+                            </label>
                           )}
                           <button
                             onClick={() => handleDelete(ex.id)}

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, hashPassword, verifyPassword } from "@/lib/auth";
+import { logAudit } from "@/lib/audit";
 import { z } from "zod";
 
 const changePasswordSchema = z.object({
@@ -43,6 +44,15 @@ export async function POST(req: NextRequest) {
           : {}),
         ...(parsed.data.newName ? { name: parsed.data.newName.trim() } : {}),
       },
+    });
+
+    await logAudit({
+      action: "PASSWORD_CHANGE",
+      entityType: "User",
+      entityId: user.id,
+      summary: `Updated credentials/password for ${user.username}`,
+      userId: user.id,
+      username: user.username,
     });
 
     return NextResponse.json({ success: true });

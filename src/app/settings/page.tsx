@@ -11,7 +11,10 @@ import {
   Plus,
   Trash2,
   Pencil,
+  Download,
+  History,
 } from "lucide-react";
+import { formatDate } from "@/lib/format";
 
 type ExpCat = {
   id: string;
@@ -52,6 +55,9 @@ export default function SettingsPage() {
   const [newCatColor, setNewCatColor] = useState("emerald");
   const [editingCat, setEditingCat] = useState<ExpCat | null>(null);
   const [catMsg, setCatMsg] = useState<string>("");
+  const [auditLogs, setAuditLogs] = useState<
+    { id: string; username: string; action: string; summary: string; createdAt: string }[]
+  >([]);
 
   const loadCategories = async () => {
     const res = await fetch("/api/expense-categories");
@@ -60,6 +66,9 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadCategories();
+    fetch("/api/audit")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => setAuditLogs(d));
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -577,6 +586,66 @@ export default function SettingsPage() {
           ))}
         </div>
       </section>
+
+      {/* Data Backup & Security Audit Log */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <section className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <Download className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-slate-900">Full Database Backup</h2>
+              <p className="text-xs text-slate-500">
+                All data lives permanently in Supabase PostgreSQL. Download an offline backup anytime.
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="/api/backup"
+            download
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm"
+          >
+            <Download className="w-4 h-4" />
+            Download Full Backup (.json)
+          </a>
+        </section>
+
+        <section className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+              <History className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-slate-900">Security &amp; Activity Audit Log</h2>
+              <p className="text-xs text-slate-500">Recent logins, password changes, exports &amp; deletes</p>
+            </div>
+          </div>
+
+          {auditLogs.length === 0 ? (
+            <p className="text-xs text-slate-400">No audit events recorded yet.</p>
+          ) : (
+            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              {auditLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-800 truncate">
+                      {log.action}: {log.summary}
+                    </div>
+                    <div className="text-[11px] text-slate-400">
+                      by {log.username} • {formatDate(log.createdAt)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

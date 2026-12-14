@@ -3,7 +3,7 @@
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Upload, Trash2, FileText, Eye, Save } from "lucide-react";
+import { ArrowLeft, Upload, Trash2, FileText, Eye, Save, Camera } from "lucide-react";
 import { formatCurrency, formatDate, getExpiryStatus } from "@/lib/format";
 import { compressImageFile } from "@/lib/compressImage";
 import { MediaViewerModal, type MediaPreview } from "@/components/MediaViewerModal";
@@ -12,6 +12,7 @@ type EmployeeDetail = {
   id: string;
   name: string;
   phone: string | null;
+  photoUrl: string | null;
   role: string;
   salaryType: string;
   baseSalary: number;
@@ -81,6 +82,32 @@ export default function EmployeeDetailPage({
   useEffect(() => {
     loadEmployee();
   }, [id]);
+
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.files?.[0];
+    if (!raw) return;
+    setUploadingPhoto(true);
+    try {
+      const { file } = await compressImageFile(raw, "doc");
+      const fd = new FormData();
+      fd.append("file", file);
+      const up = await fetch("/api/upload", { method: "POST", body: fd });
+      if (up.ok) {
+        const { url } = await up.json();
+        await fetch(`/api/employees/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ photoUrl: url }),
+        });
+        await loadEmployee();
+      }
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,9 +182,39 @@ export default function EmployeeDetailPage({
           <Link href="/employees" className="p-2 rounded-lg border border-slate-200 bg-white">
             <ArrowLeft className="w-4 h-4" />
           </Link>
+          <label className="relative cursor-pointer group" title="Change contact photo">
+            {emp.photoUrl ? (
+              <img
+                src={emp.photoUrl}
+                alt={emp.name}
+                className="w-14 h-14 rounded-full object-cover border-2 border-amber-400"
+              />
+            ) : (
+              <div className="w-14 h-14 rounded-full bg-amber-100 text-amber-800 font-bold text-lg flex items-center justify-center border-2 border-amber-300">
+                {emp.name
+                  .split(" ")
+                  .map((p) => p[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </div>
+            )}
+            <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-slate-900 text-white flex items-center justify-center shadow">
+              <Camera className="w-3 h-3" />
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoUpload}
+              className="hidden"
+              disabled={uploadingPhoto}
+            />
+          </label>
           <div>
             <h1 className="text-2xl font-bold text-slate-900">{emp.name}</h1>
-            <p className="text-sm text-slate-500">{emp.phone || "No phone"}</p>
+            <p className="text-sm text-slate-500">
+              {emp.phone || "No phone"} {uploadingPhoto ? "• Uploading photo..." : ""}
+            </p>
           </div>
         </div>
         <button

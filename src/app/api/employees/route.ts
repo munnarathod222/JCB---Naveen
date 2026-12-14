@@ -5,6 +5,7 @@ import { z } from "zod";
 const createEmployeeSchema = z.object({
   name: z.string().min(1, "Name is required"),
   phone: z.string().optional().nullable(),
+  photoUrl: z.string().optional().nullable(),
   role: z.enum(["OPERATOR", "HELPER", "MANAGER"]).default("OPERATOR"),
   salaryType: z.enum(["MONTHLY", "DAILY"]).default("MONTHLY"),
   baseSalary: z.coerce.number().min(0).default(0),
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
       data: {
         name: parsed.data.name,
         phone: parsed.data.phone || null,
+        photoUrl: parsed.data.photoUrl || null,
         role: parsed.data.role,
         salaryType: parsed.data.salaryType,
         baseSalary: parsed.data.baseSalary,

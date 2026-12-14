@@ -11,13 +11,16 @@ import {
   ArrowRight,
   Phone,
   Truck,
+  Camera,
 } from "lucide-react";
 import { formatCurrency, getExpiryStatus } from "@/lib/format";
+import { compressImageFile } from "@/lib/compressImage";
 
 type EmployeeItem = {
   id: string;
   name: string;
   phone: string | null;
+  photoUrl: string | null;
   role: string;
   salaryType: string;
   baseSalary: number;
@@ -38,11 +41,13 @@ export default function EmployeesPage() {
   const [form, setForm] = useState({
     name: "",
     phone: "",
+    photoUrl: "",
     role: "OPERATOR",
     salaryType: "MONTHLY",
     baseSalary: "",
     assignedJcbId: "",
   });
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const loadEmployees = async () => {
     setLoading(true);
@@ -59,6 +64,25 @@ export default function EmployeesPage() {
     loadEmployees();
   }, []);
 
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.files?.[0];
+    if (!raw) return;
+    setUploadingPhoto(true);
+    try {
+      const { file } = await compressImageFile(raw, "doc");
+      const fd = new FormData();
+      fd.append("file", file);
+      const up = await fetch("/api/upload", { method: "POST", body: fd });
+      if (up.ok) {
+        const { url } = await up.json();
+        setForm((f) => ({ ...f, photoUrl: url }));
+      }
+    } finally {
+      setUploadingPhoto(false);
+      e.target.value = "";
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -70,6 +94,7 @@ export default function EmployeesPage() {
         body: JSON.stringify({
           name: form.name,
           phone: form.phone || null,
+          photoUrl: form.photoUrl || null,
           role: form.role,
           salaryType: form.salaryType,
           baseSalary: Number(form.baseSalary || 0),
@@ -85,6 +110,7 @@ export default function EmployeesPage() {
       setForm({
         name: "",
         phone: "",
+        photoUrl: "",
         role: "OPERATOR",
         salaryType: "MONTHLY",
         baseSalary: "",
@@ -159,32 +185,51 @@ export default function EmployeesPage() {
                 className="group bg-white border border-slate-200 rounded-xl p-5 hover:border-amber-400 hover:shadow-md transition-all flex flex-col justify-between space-y-4"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-bold text-slate-900 group-hover:text-amber-600">
-                        {emp.name}
-                      </h3>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                          emp.status === "ACTIVE"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-slate-200 text-slate-600"
-                        }`}
-                      >
-                        {emp.status}
-                      </span>
+                  <div className="flex items-start gap-3">
+                    {emp.photoUrl ? (
+                      <img
+                        src={emp.photoUrl}
+                        alt={emp.name}
+                        loading="lazy"
+                        className="w-12 h-12 rounded-full object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-800 font-bold text-sm flex items-center justify-center shrink-0">
+                        {emp.name
+                          .split(" ")
+                          .map((p) => p[0])
+                          .join("")
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </div>
+                    )}
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-slate-900 group-hover:text-amber-600">
+                          {emp.name}
+                        </h3>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                            emp.status === "ACTIVE"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-slate-200 text-slate-600"
+                          }`}
+                        >
+                          {emp.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">{emp.role}</p>
+                      {emp.phone && (
+                        <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
+                          <Phone className="w-3 h-3" /> {emp.phone}
+                        </p>
+                      )}
+                      {emp.assignedJcb && (
+                        <p className="text-xs text-amber-700 font-medium mt-1 flex items-center gap-1">
+                          <Truck className="w-3 h-3" /> {emp.assignedJcb.name}
+                        </p>
+                      )}
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">{emp.role}</p>
-                    {emp.phone && (
-                      <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                        <Phone className="w-3 h-3" /> {emp.phone}
-                      </p>
-                    )}
-                    {emp.assignedJcb && (
-                      <p className="text-xs text-amber-700 font-medium mt-1 flex items-center gap-1">
-                        <Truck className="w-3 h-3" /> {emp.assignedJcb.name}
-                      </p>
-                    )}
                   </div>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 shrink-0" />
                 </div>
@@ -216,6 +261,29 @@ export default function EmployeesPage() {
             <h2 className="text-lg font-bold text-slate-900">Add Employee</h2>
             {error && <div className="p-3 rounded-lg bg-red-50 text-red-700 text-sm">{error}</div>}
             <form onSubmit={handleCreate} className="space-y-3">
+              <div className="flex items-center gap-3">
+                {form.photoUrl ? (
+                  <img
+                    src={form.photoUrl}
+                    alt="Preview"
+                    className="w-12 h-12 rounded-full object-cover border border-slate-200"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+                    <Camera className="w-5 h-5" />
+                  </div>
+                )}
+                <label className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+                  {uploadingPhoto ? "Uploading..." : form.photoUrl ? "Change Photo" : "Add Contact Photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                    disabled={uploadingPhoto}
+                  />
+                </label>
+              </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
                 <input

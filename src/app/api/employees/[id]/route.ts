@@ -5,6 +5,7 @@ import { z } from "zod";
 const updateSchema = z.object({
   name: z.string().min(1).optional(),
   phone: z.string().optional().nullable(),
+  photoUrl: z.string().optional().nullable(),
   role: z.enum(["OPERATOR", "HELPER", "MANAGER"]).optional(),
   salaryType: z.enum(["MONTHLY", "DAILY"]).optional(),
   baseSalary: z.coerce.number().min(0).optional(),

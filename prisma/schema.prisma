@@ -62,6 +62,7 @@ model Employee {
   id          String   @id @default(cuid())
   name        String
   phone       String?
+  photoUrl    String?
   role        String   @default("OPERATOR") // OPERATOR, HELPER, MANAGER
   salaryType  String   @default("MONTHLY") // MONTHLY, DAILY
   baseSalary  Float    @default(0)
@@ -236,6 +237,17 @@ model DriverAdvance {
 
   employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   jcb      Jcb?     @relation(fields: [jcbId], references: [id], onDelete: SetNull)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  username   String
+  action     String   // LOGIN, DELETE, PASSWORD_CHANGE, BACKUP_EXPORT
+  entityType String
+  entityId   String?
+  summary    String
+  createdAt  DateTime @default(now())
 }
 
 model User {
