@@ -627,18 +627,6 @@ export default function TripLogsPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Work Place / Site
-                </label>
-                <input
-                  value={form.workLocation}
-                  onChange={(e) => setForm({ ...form, workLocation: e.target.value })}
-                  placeholder="e.g. Chakan MIDC Plot 4"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                />
-              </div>
-
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -719,18 +707,6 @@ export default function TripLogsPage() {
                 <div className="text-lg font-bold text-slate-900">
                   {formatCurrency(calculatedRevenue)}
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Work Place / Site
-                </label>
-                <input
-                  value={form.workLocation}
-                  onChange={(e) => setForm({ ...form, workLocation: e.target.value })}
-                  placeholder="e.g. Chakan MIDC Plot 4"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                />
               </div>
 
               <div className="grid grid-cols-3 gap-3">

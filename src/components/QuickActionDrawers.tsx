@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { X, Upload, AlertCircle, Calculator } from "lucide-react";
+import { X, Upload, AlertCircle, Calculator, UserPlus } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import { compressImageFile, formatBytes } from "@/lib/compressImage";
 
@@ -66,8 +66,13 @@ export function QuickActionDrawers({
     brokerName: "",
     brokerCommission: "0",
     paymentStatus: "DUE",
+    paidAmount: "0",
+    dueDate: "",
     notes: "",
   });
+  const [showQuickAddClient, setShowQuickAddClient] = useState(false);
+  const [quickClientName, setQuickClientName] = useState("");
+  const [quickClientPhone, setQuickClientPhone] = useState("");
 
   // Expense form
   const [expForm, setExpForm] = useState({
@@ -195,6 +200,9 @@ export function QuickActionDrawers({
           driverBhatta: Number(tripForm.driverBhatta || 0),
           brokerName: tripForm.brokerName || null,
           brokerCommission: Number(tripForm.brokerCommission || 0),
+          paidAmount:
+            tripForm.paymentStatus === "PARTIAL" ? Number(tripForm.paidAmount || 0) : 0,
+          dueDate: tripForm.dueDate || null,
         }),
       });
       const data = await res.json();
@@ -204,14 +212,45 @@ export function QuickActionDrawers({
       }
       setTripForm((f) => ({
         ...f,
+        workLocation: "",
         workedHours: "",
         startReading: "",
         endReading: "",
+        driverBhatta: "0",
         brokerName: "",
         brokerCommission: "0",
+        paymentStatus: "DUE",
+        paidAmount: "0",
+        dueDate: "",
         notes: "",
       }));
       notifySuccess();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuickAddClient = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickClientName.trim()) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/clients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: quickClientName.trim(),
+          phone: quickClientPhone.trim() || null,
+        }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        setClients((prev) => [...prev, created]);
+        setTripForm((f) => ({ ...f, clientId: created.id }));
+        setQuickClientName("");
+        setQuickClientPhone("");
+        setShowQuickAddClient(false);
+      }
     } finally {
       setSaving(false);
     }
@@ -377,17 +416,7 @@ export function QuickActionDrawers({
             <form onSubmit={handleTripSubmit} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Date *</label>
-                  <input
-                    required
-                    type="date"
-                    value={tripForm.date}
-                    onChange={(e) => setTripForm({ ...tripForm, date: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Machine *</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">JCB *</label>
                   <select
                     required
                     value={tripForm.jcbId}
@@ -413,26 +442,10 @@ export function QuickActionDrawers({
                     ))}
                   </select>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Client *</label>
-                  <select
-                    required
-                    value={tripForm.clientId}
-                    onChange={(e) => setTripForm({ ...tripForm, clientId: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
-                  >
-                    {clients.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Operator</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Driver / Operator
+                  </label>
                   <select
                     value={tripForm.employeeId}
                     onChange={(e) => setTripForm({ ...tripForm, employeeId: e.target.value })}
@@ -448,16 +461,79 @@ export function QuickActionDrawers({
                 </div>
               </div>
 
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-slate-700">Client *</label>
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickAddClient((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 hover:underline cursor-pointer"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    {showQuickAddClient ? "Cancel" : "Add New Client"}
+                  </button>
+                </div>
+
+                {showQuickAddClient ? (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 mb-2">
+                    <input
+                      value={quickClientName}
+                      onChange={(e) => setQuickClientName(e.target.value)}
+                      placeholder="Client Name *"
+                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                    />
+                    <div className="flex gap-2">
+                      <input
+                        value={quickClientPhone}
+                        onChange={(e) => setQuickClientPhone(e.target.value)}
+                        placeholder="Phone (Optional)"
+                        className="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleQuickAddClient}
+                        disabled={saving || !quickClientName.trim()}
+                        className="px-3 py-2 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-xs disabled:opacity-50 cursor-pointer"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <select
+                    required
+                    value={tripForm.clientId}
+                    onChange={(e) => setTripForm({ ...tripForm, clientId: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  >
+                    {clients.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
               {(creditExceeded || overdueHold) && selectedTripClient && (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                   <div>
                     <div className="font-bold">Auto-Hold Warning: {selectedTripClient.name}</div>
                     <div>
-                      Due: {formatCurrency(selectedTripClient.balanceDue)} (Cap:{" "}
-                      {formatCurrency(selectedTripClient.creditLimit)})
+                      {creditExceeded &&
+                        `Pending dues (${formatCurrency(selectedTripClient.balanceDue)}) reached credit limit (${formatCurrency(selectedTripClient.creditLimit)}). `}
+                      {overdueHold &&
+                        `Invoice overdue by ${selectedTripClient.maxOverdueDays} days (>15 days).`}
                     </div>
                   </div>
+                </div>
+              )}
+
+              {selectedTripClient && (selectedTripClient.advanceBalance ?? 0) > 0 && (
+                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                  <strong>Advance Wallet:</strong>{" "}
+                  {formatCurrency(selectedTripClient.advanceBalance)} available — will auto-apply to this trip.
                 </div>
               )}
 
@@ -468,35 +544,52 @@ export function QuickActionDrawers({
                 <input
                   value={tripForm.workLocation}
                   onChange={(e) => setTripForm({ ...tripForm, workLocation: e.target.value })}
-                  placeholder="Site address"
+                  placeholder="e.g. Chakan MIDC Plot 4"
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Start HMR</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Date *</label>
                   <input
-                    type="number"
-                    step="0.1"
-                    value={tripForm.startReading}
-                    onChange={(e) => handleTripReading(e.target.value, tripForm.endReading)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">End HMR</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={tripForm.endReading}
-                    onChange={(e) => handleTripReading(tripForm.startReading, e.target.value)}
+                    required
+                    type="date"
+                    value={tripForm.date}
+                    onChange={(e) => setTripForm({ ...tripForm, date: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Net Hours *
+                    Start Meter
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={tripForm.startReading}
+                    onChange={(e) => handleTripReading(e.target.value, tripForm.endReading)}
+                    placeholder="Optional"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">End Meter</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    value={tripForm.endReading}
+                    onChange={(e) => handleTripReading(tripForm.startReading, e.target.value)}
+                    placeholder="Optional"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Worked Hours *
                   </label>
                   <input
                     required
@@ -505,12 +598,10 @@ export function QuickActionDrawers({
                     min="0.1"
                     value={tripForm.workedHours}
                     onChange={(e) => setTripForm({ ...tripForm, workedHours: e.target.value })}
+                    placeholder="e.g. 6.5"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Rate / Hr (₹) *
@@ -526,16 +617,16 @@ export function QuickActionDrawers({
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Payment Status
+                    Driver Bhatta (₹)
                   </label>
-                  <select
-                    value={tripForm.paymentStatus}
-                    onChange={(e) => setTripForm({ ...tripForm, paymentStatus: e.target.value })}
+                  <input
+                    type="number"
+                    min="0"
+                    value={tripForm.driverBhatta}
+                    onChange={(e) => setTripForm({ ...tripForm, driverBhatta: e.target.value })}
+                    title="Paid directly by client"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
-                  >
-                    <option value="DUE">DUE</option>
-                    <option value="PAID">PAID</option>
-                  </select>
+                  />
                 </div>
               </div>
 
@@ -547,7 +638,7 @@ export function QuickActionDrawers({
                   <input
                     value={tripForm.brokerName}
                     onChange={(e) => setTripForm({ ...tripForm, brokerName: e.target.value })}
-                    placeholder="Who gave work"
+                    placeholder="Who gave this work"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
                   />
                 </div>
@@ -569,11 +660,55 @@ export function QuickActionDrawers({
 
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between">
                 <span className="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
-                  <Calculator className="w-4 h-4" /> Freight Revenue Only
+                  <Calculator className="w-4 h-4 shrink-0" /> Freight Revenue Only (excludes bhatta &amp; commission)
                 </span>
-                <span className="text-base font-bold text-slate-900">
+                <span className="text-base font-bold text-slate-900 shrink-0 ml-2">
                   {formatCurrency(tripTotal)}
                 </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Payment Status
+                  </label>
+                  <select
+                    value={tripForm.paymentStatus}
+                    onChange={(e) => setTripForm({ ...tripForm, paymentStatus: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  >
+                    <option value="DUE">DUE (Unpaid)</option>
+                    <option value="PARTIAL">PARTIAL</option>
+                    <option value="PAID">PAID</option>
+                  </select>
+                </div>
+                {tripForm.paymentStatus === "PARTIAL" && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Paid Now (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={tripForm.paidAmount}
+                      onChange={(e) => setTripForm({ ...tripForm, paidAmount: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                    />
+                  </div>
+                )}
+                {tripForm.paymentStatus !== "PAID" && (
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      Due Date
+                    </label>
+                    <input
+                      type="date"
+                      value={tripForm.dueDate}
+                      onChange={(e) => setTripForm({ ...tripForm, dueDate: e.target.value })}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>
