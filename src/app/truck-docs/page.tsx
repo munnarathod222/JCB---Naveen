@@ -361,13 +361,13 @@ export default function TruckDocsPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {folderDocs.map((doc) => {
                 const exp = getExpiryStatus(doc.expiryDate);
                 return (
                   <div
                     key={doc.id}
-                    className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-xs flex flex-col justify-between"
+                    className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs flex flex-col justify-between"
                   >
                     <div className="space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -402,25 +402,20 @@ export default function TruckDocsPage() {
                             title: `${doc.jcb.name} — ${doc.title || doc.docType}`,
                           })
                         }
-                        className="relative w-full h-36 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center group cursor-pointer"
+                        className="relative w-full aspect-[16/10] rounded-xl bg-slate-100 border border-slate-200 overflow-hidden flex items-center justify-center group cursor-pointer"
                         title="Click to open full viewer"
                       >
                         {doc.fileUrl.toLowerCase().endsWith(".pdf") ? (
-                          <div className="flex flex-col items-center gap-1 text-slate-500">
-                            <FileText className="w-8 h-8 text-amber-500" />
-                            <span className="text-[11px] font-medium">PDF Document</span>
+                          <div className="flex flex-col items-center gap-1.5 text-slate-500">
+                            <FileText className="w-10 h-10 text-amber-500" />
+                            <span className="text-xs font-medium">PDF Document</span>
                           </div>
                         ) : (
-                          <>
-                            <img
-                              src={doc.fileUrl}
-                              alt={doc.title || doc.docType}
-                              className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-200"
-                            />
-                            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-medium backdrop-blur-xs">
-                              Front View
-                            </span>
-                          </>
+                          <img
+                            src={doc.fileUrl}
+                            alt={doc.title || doc.docType}
+                            className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-200"
+                          />
                         )}
                       </button>
 
