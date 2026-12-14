@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Upload, Eye } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Upload,
+  Eye,
+  Fuel,
+  Wrench,
+  UserCheck,
+  Layers,
+  Tag,
+} from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { compressImageFile, formatBytes } from "@/lib/compressImage";
 import { MediaViewerModal, type MediaPreview } from "@/components/MediaViewerModal";
@@ -20,26 +30,97 @@ const SUBCATEGORIES: Record<string, { value: string; label: string }[]> = {
   EMI: [{ value: "TRUCK_EMI", label: "EMI of Truck" }],
 };
 
+type TileSummary = {
+  id: string;
+  name: string;
+  slug: string;
+  color: string;
+  amount: number;
+  liters: number;
+  count: number;
+  pct: number;
+};
+
 type ExpenseItem = {
   id: string;
   category: string;
   subcategory: string;
   amount: number;
+  liters: number | null;
+  paymentMode: string;
+  vendorName: string | null;
   date: string;
   description: string | null;
   receiptUrl: string | null;
   jcb: { id: string; name: string } | null;
   employee: { id: string; name: string } | null;
+  customCategory: { id: string; name: string } | null;
 };
 
 type Opt = { id: string; name: string };
 
+const COLOR_STYLES: Record<
+  string,
+  { badge: string; ring: string; bar: string }
+> = {
+  amber: {
+    badge: "bg-amber-50 text-amber-600",
+    ring: "ring-2 ring-amber-400 border-amber-400",
+    bar: "bg-amber-400",
+  },
+  purple: {
+    badge: "bg-purple-50 text-purple-600",
+    ring: "ring-2 ring-purple-400 border-purple-400",
+    bar: "bg-purple-500",
+  },
+  indigo: {
+    badge: "bg-indigo-50 text-indigo-600",
+    ring: "ring-2 ring-indigo-400 border-indigo-400",
+    bar: "bg-indigo-500",
+  },
+  slate: {
+    badge: "bg-slate-100 text-slate-600",
+    ring: "ring-2 ring-slate-400 border-slate-400",
+    bar: "bg-slate-400",
+  },
+  emerald: {
+    badge: "bg-emerald-50 text-emerald-600",
+    ring: "ring-2 ring-emerald-400 border-emerald-400",
+    bar: "bg-emerald-500",
+  },
+  rose: {
+    badge: "bg-rose-50 text-rose-600",
+    ring: "ring-2 ring-rose-400 border-rose-400",
+    bar: "bg-rose-500",
+  },
+  cyan: {
+    badge: "bg-cyan-50 text-cyan-600",
+    ring: "ring-2 ring-cyan-400 border-cyan-400",
+    bar: "bg-cyan-500",
+  },
+};
+
+function getTileIcon(slug: string) {
+  if (slug === "FUEL") return Fuel;
+  if (slug === "MAINTENANCE") return Wrench;
+  if (slug === "DRIVER") return UserCheck;
+  if (slug === "OTHER_EMI") return Layers;
+  return Tag;
+}
+
 export default function ExpensesPage() {
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [filterJcb, setFilterJcb] = useState("ALL");
+  const [activeTileId, setActiveTileId] = useState("");
+
   const [expenses, setExpenses] = useState<ExpenseItem[]>([]);
-  const [totals, setTotals] = useState({ ALL: 0, REGULAR: 0, DRIVER: 0, EMI: 0 });
+  const [tileSummaries, setTileSummaries] = useState<TileSummary[]>([]);
+  const [totalMonthly, setTotalMonthly] = useState(0);
   const [jcbs, setJcbs] = useState<Opt[]>([]);
   const [employees, setEmployees] = useState<Opt[]>([]);
-  const [filterCat, setFilterCat] = useState("");
   const [loading, setLoading] = useState(true);
 
   const [showAdd, setShowAdd] = useState(false);
@@ -52,7 +133,11 @@ export default function ExpensesPage() {
   const [form, setForm] = useState({
     category: "REGULAR",
     subcategory: "FUEL",
+    customCategoryId: "",
     amount: "",
+    liters: "",
+    paymentMode: "UPI",
+    vendorName: "",
     date: new Date().toISOString().split("T")[0],
     jcbId: "",
     employeeId: "",
@@ -63,15 +148,21 @@ export default function ExpensesPage() {
   const loadData = async () => {
     setLoading(true);
     try {
+      const qs = new URLSearchParams();
+      if (month) qs.set("month", month);
+      if (filterJcb && filterJcb !== "ALL") qs.set("jcbId", filterJcb);
+      if (activeTileId) qs.set("tileId", activeTileId);
+
       const [eRes, jRes, empRes] = await Promise.all([
-        fetch(`/api/expenses${filterCat ? `?category=${filterCat}` : ""}`),
+        fetch(`/api/expenses?${qs.toString()}`),
         fetch("/api/jcbs"),
         fetch("/api/employees"),
       ]);
       if (eRes.ok) {
         const data = await eRes.json();
         setExpenses(data.expenses);
-        setTotals(data.totals);
+        setTileSummaries(data.tileSummaries ?? []);
+        setTotalMonthly(data.totalMonthly ?? 0);
       }
       if (jRes.ok) setJcbs(await jRes.json());
       if (empRes.ok) setEmployees(await empRes.json());
@@ -82,7 +173,13 @@ export default function ExpensesPage() {
 
   useEffect(() => {
     loadData();
-  }, [filterCat]);
+  }, [month, filterJcb, activeTileId]);
+
+  useEffect(() => {
+    const handler = () => loadData();
+    window.addEventListener("jcb:data-updated", handler);
+    return () => window.removeEventListener("jcb:data-updated", handler);
+  }, [month, filterJcb, activeTileId]);
 
   const handleCategoryChange = (cat: string) => {
     const firstSub = SUBCATEGORIES[cat]?.[0]?.value ?? "OTHER";
@@ -135,6 +232,8 @@ export default function ExpensesPage() {
         body: JSON.stringify({
           ...form,
           amount: Number(form.amount),
+          liters: form.liters ? Number(form.liters) : null,
+          customCategoryId: form.customCategoryId || null,
           jcbId: form.jcbId || null,
           employeeId: form.employeeId || null,
           receiptUrl: form.receiptUrl || null,
@@ -149,7 +248,11 @@ export default function ExpensesPage() {
       setForm({
         category: "REGULAR",
         subcategory: "FUEL",
+        customCategoryId: "",
         amount: "",
+        liters: "",
+        paymentMode: "UPI",
+        vendorName: "",
         date: new Date().toISOString().split("T")[0],
         jcbId: "",
         employeeId: "",
@@ -172,77 +275,103 @@ export default function ExpensesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Expenses</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Expenses</h1>
           <p className="text-sm text-slate-500">
-            Track Regular Expenses, Driver Expenses (Advances &amp; Salary), and Truck EMIs.
+            Click any monthly category tile to filter the ledger. Add custom categories in Settings.
           </p>
         </div>
-        <button
-          onClick={() => setShowAdd(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          Add Expense
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <select
+            value={filterJcb}
+            onChange={(e) => setFilterJcb(e.target.value)}
+            className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm font-medium"
+          >
+            <option value="ALL">All Machines</option>
+            {jcbs.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.name}
+              </option>
+            ))}
+          </select>
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm font-medium"
+          />
+          <button
+            onClick={() => setShowAdd(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Add Expense
+          </button>
+        </div>
       </div>
 
-      {/* Category Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Dynamic Monthly Category Summary Tile Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        {tileSummaries.map((tile) => {
+          const style = COLOR_STYLES[tile.color] ?? COLOR_STYLES.slate;
+          const Icon = getTileIcon(tile.slug);
+          const isActive = activeTileId === tile.id;
+          return (
+            <button
+              key={tile.id}
+              type="button"
+              onClick={() => setActiveTileId(isActive ? "" : tile.id)}
+              className={`text-left p-4 rounded-2xl border bg-white transition-all cursor-pointer shadow-xs ${
+                isActive ? style.ring : "border-slate-200/90 hover:border-amber-300"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500 truncate">{tile.name}</span>
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${style.badge}`}>
+                  <Icon className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="text-lg sm:text-xl font-bold text-slate-900 mt-2 truncate">
+                {formatCurrency(tile.amount)}
+              </div>
+              <div className="text-[11px] text-slate-400 mt-0.5">
+                {tile.slug === "FUEL" && tile.liters > 0
+                  ? `${tile.liters} L • ${tile.count} bills`
+                  : `${tile.count} bill${tile.count === 1 ? "" : "s"}`}
+              </div>
+            </button>
+          );
+        })}
+
+        {/* Total Monthly Expenses Highlight Card */}
         <button
-          onClick={() => setFilterCat("")}
-          className={`text-left p-4 rounded-xl border transition-all ${
-            filterCat === ""
-              ? "bg-slate-900 text-white border-slate-900"
-              : "bg-white border-slate-200 hover:border-amber-400"
+          type="button"
+          onClick={() => setActiveTileId("")}
+          className={`col-span-2 lg:col-span-1 text-left p-4 rounded-2xl bg-[#0F172A] text-white border transition-all cursor-pointer shadow-sm ${
+            activeTileId === "" ? "ring-2 ring-amber-400 border-amber-400" : "border-slate-800"
           }`}
         >
-          <div className={`text-xs ${filterCat === "" ? "text-slate-300" : "text-slate-500"}`}>
-            All Expenses
+          <div className="text-xs font-medium text-slate-300">Total Monthly Expenses</div>
+          <div className="text-xl sm:text-2xl font-bold text-white mt-2 truncate">
+            {formatCurrency(totalMonthly)}
           </div>
-          <div className="text-xl font-bold mt-1">{formatCurrency(totals.ALL)}</div>
-        </button>
-        <button
-          onClick={() => setFilterCat("REGULAR")}
-          className={`text-left p-4 rounded-xl border transition-all ${
-            filterCat === "REGULAR"
-              ? "bg-slate-900 text-white border-slate-900"
-              : "bg-white border-slate-200 hover:border-amber-400"
-          }`}
-        >
-          <div
-            className={`text-xs ${filterCat === "REGULAR" ? "text-slate-300" : "text-slate-500"}`}
-          >
-            Regular (Fuel, Maint, Misc)
+          {/* Percentage Split Bar */}
+          <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden flex mt-3">
+            {tileSummaries.map((tile) => {
+              if (tile.pct <= 0) return null;
+              const style = COLOR_STYLES[tile.color] ?? COLOR_STYLES.slate;
+              return (
+                <div
+                  key={tile.id}
+                  style={{ width: `${tile.pct}%` }}
+                  className={`h-full ${style.bar}`}
+                  title={`${tile.name}: ${tile.pct}%`}
+                />
+              );
+            })}
           </div>
-          <div className="text-xl font-bold mt-1">{formatCurrency(totals.REGULAR)}</div>
-        </button>
-        <button
-          onClick={() => setFilterCat("DRIVER")}
-          className={`text-left p-4 rounded-xl border transition-all ${
-            filterCat === "DRIVER"
-              ? "bg-slate-900 text-white border-slate-900"
-              : "bg-white border-slate-200 hover:border-amber-400"
-          }`}
-        >
-          <div
-            className={`text-xs ${filterCat === "DRIVER" ? "text-slate-300" : "text-slate-500"}`}
-          >
-            Driver (Advance &amp; Salary)
+          <div className="text-[10px] text-slate-400 mt-1.5">
+            {activeTileId ? "Click to show all" : "Showing all categories"}
           </div>
-          <div className="text-xl font-bold mt-1">{formatCurrency(totals.DRIVER)}</div>
-        </button>
-        <button
-          onClick={() => setFilterCat("EMI")}
-          className={`text-left p-4 rounded-xl border transition-all ${
-            filterCat === "EMI"
-              ? "bg-slate-900 text-white border-slate-900"
-              : "bg-white border-slate-200 hover:border-amber-400"
-          }`}
-        >
-          <div className={`text-xs ${filterCat === "EMI" ? "text-slate-300" : "text-slate-500"}`}>
-            Truck EMI
-          </div>
-          <div className="text-xl font-bold mt-1">{formatCurrency(totals.EMI)}</div>
         </button>
       </div>
 
@@ -254,7 +383,7 @@ export default function ExpensesPage() {
           </div>
         ) : expenses.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-8 text-sm text-slate-500 text-center">
-            No expenses recorded yet.
+            No expenses recorded for this selection.
           </div>
         ) : (
           <>
@@ -268,10 +397,11 @@ export default function ExpensesPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700">
-                        {ex.category} • {ex.subcategory.replace("_", " ")}
+                        {ex.customCategory?.name || `${ex.category} • ${ex.subcategory.replace("_", " ")}`}
                       </span>
                       <div className="text-xs text-slate-500 mt-1.5">
-                        {formatDate(ex.date)}
+                        {formatDate(ex.date)} • {ex.paymentMode}
+                        {ex.liters ? ` • ${ex.liters} L` : ""}
                         {(ex.jcb?.name || ex.employee?.name) &&
                           ` • ${ex.jcb?.name || ex.employee?.name}`}
                       </div>
@@ -280,8 +410,9 @@ export default function ExpensesPage() {
                       {formatCurrency(ex.amount)}
                     </div>
                   </div>
-                  {ex.description && (
+                  {(ex.description || ex.vendorName) && (
                     <div className="text-xs text-slate-600 bg-slate-50 rounded-xl px-3 py-2">
+                      {ex.vendorName ? `${ex.vendorName} — ` : ""}
                       {ex.description}
                     </div>
                   )}
@@ -321,9 +452,9 @@ export default function ExpensesPage() {
                     <tr>
                       <th className="py-3 px-4">Date</th>
                       <th className="py-3 px-4">Category</th>
-                      <th className="py-3 px-4">Subcategory</th>
                       <th className="py-3 px-4">Linked To</th>
-                      <th className="py-3 px-4">Notes</th>
+                      <th className="py-3 px-4">Mode / Liters</th>
+                      <th className="py-3 px-4">Notes / Vendor</th>
                       <th className="py-3 px-4 text-right">Amount</th>
                       <th className="py-3 px-4"></th>
                     </tr>
@@ -333,17 +464,18 @@ export default function ExpensesPage() {
                       <tr key={ex.id}>
                         <td className="py-3 px-4 whitespace-nowrap">{formatDate(ex.date)}</td>
                         <td className="py-3 px-4">
-                          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
-                            {ex.category}
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
+                            {ex.customCategory?.name || ex.subcategory.replace("_", " ")}
                           </span>
                         </td>
-                        <td className="py-3 px-4 font-medium">
-                          {ex.subcategory.replace("_", " ")}
+                        <td className="py-3 px-4 text-slate-600">
+                          {ex.jcb?.name || ex.employee?.name || "General"}
                         </td>
                         <td className="py-3 px-4 text-slate-600">
-                          {ex.jcb?.name || ex.employee?.name || "—"}
+                          {ex.paymentMode} {ex.liters ? `• ${ex.liters} L` : ""}
                         </td>
                         <td className="py-3 px-4 text-slate-500 max-w-xs truncate">
+                          {ex.vendorName ? `${ex.vendorName}: ` : ""}
                           {ex.description || "—"}
                         </td>
                         <td className="py-3 px-4 text-right font-bold text-slate-900">
@@ -452,6 +584,23 @@ export default function ExpensesPage() {
                 </div>
               </div>
 
+              {form.subcategory === "FUEL" && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Liters (L)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={form.liters}
+                    onChange={(e) => setForm({ ...form, liters: e.target.value })}
+                    placeholder="e.g. 50"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                  />
+                </div>
+              )}
+
               {form.category === "DRIVER" ? (
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -482,7 +631,7 @@ export default function ExpensesPage() {
                     onChange={(e) => setForm({ ...form, jcbId: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
                   >
-                    <option value="">Select JCB</option>
+                    <option value="">General Fleet</option>
                     {jcbs.map((j) => (
                       <option key={j.id} value={j.id}>
                         {j.name}

@@ -31,7 +31,8 @@ model Jcb {
   documents          JcbDocument[]
   tripLogs           TripLog[]
   expenses           Expense[]
-  assignedEmployees  Employee[]    @relation("AssignedJcb")
+  assignedEmployees  Employee[]      @relation("AssignedJcb")
+  driverAdvances     DriverAdvance[]
 }
 
 model JcbImage {
@@ -74,8 +75,9 @@ model Employee {
   documents   EmployeeDocument[]
   attendances Attendance[]
   payrolls    Payroll[]
-  tripLogs    TripLog[]
-  expenses    Expense[]
+  tripLogs       TripLog[]
+  expenses       Expense[]
+  driverAdvances DriverAdvance[]
 }
 
 model EmployeeDocument {
@@ -189,19 +191,51 @@ model PaymentAllocation {
 }
 
 model Expense {
+  id               String           @id @default(cuid())
+  category         String           // REGULAR, DRIVER, EMI
+  subcategory      String           // FUEL, MAINTENANCE, MISCELLANEOUS, OTHER, DRIVER_ADVANCE, DRIVER_SALARY, TRUCK_EMI
+  customCategoryId String?
+  amount           Float
+  liters           Float?
+  paymentMode      String           @default("UPI")
+  vendorName       String?
+  driverAdvanceId  String?
+  date             DateTime         @default(now())
+  jcbId            String?
+  employeeId       String?
+  description      String?
+  receiptUrl       String?
+  createdAt        DateTime         @default(now())
+
+  jcb            Jcb?             @relation(fields: [jcbId], references: [id], onDelete: SetNull)
+  employee       Employee?        @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  customCategory ExpenseCategory? @relation(fields: [customCategoryId], references: [id], onDelete: SetNull)
+}
+
+model ExpenseCategory {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  color     String    @default("slate") // amber, purple, indigo, slate, emerald, rose, cyan
+  isSystem  Boolean   @default(false)
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  expenses  Expense[]
+}
+
+model DriverAdvance {
   id          String   @id @default(cuid())
-  category    String   // REGULAR, DRIVER, EMI
-  subcategory String   // FUEL, MAINTENANCE, MISCELLANEOUS, OTHER, DRIVER_ADVANCE, DRIVER_SALARY, TRUCK_EMI
-  amount      Float
-  date        DateTime @default(now())
+  employeeId  String
   jcbId       String?
-  employeeId  String?
-  description String?
-  receiptUrl  String?
+  date        DateTime @default(now())
+  advanceType String   @default("ADVANCE") // ADVANCE, BHATTA
+  amount      Float
+  paymentMode String   @default("Cash")
+  notes       String?
   createdAt   DateTime @default(now())
 
-  jcb      Jcb?      @relation(fields: [jcbId], references: [id], onDelete: SetNull)
-  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  jcb      Jcb?     @relation(fields: [jcbId], references: [id], onDelete: SetNull)
 }
 
 model User {

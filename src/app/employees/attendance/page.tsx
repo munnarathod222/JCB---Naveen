@@ -15,15 +15,19 @@ type AttendanceRow = {
 };
 
 export default function AttendancePage() {
-  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const todayStr = new Date().toISOString().split("T")[0];
+  const [mode, setMode] = useState<"single" | "range">("single");
+  const [date, setDate] = useState(todayStr);
+  const [startDate, setStartDate] = useState(todayStr);
+  const [endDate, setEndDate] = useState(todayStr);
   const [rows, setRows] = useState<AttendanceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [savedBanner, setSavedBanner] = useState(false);
+  const [savedBanner, setSavedBanner] = useState("");
 
   const loadAttendance = async (d: string) => {
     setLoading(true);
-    setSavedBanner(false);
+    setSavedBanner("");
     try {
       const res = await fetch(`/api/employees/attendance?date=${d}`);
       if (res.ok) {
@@ -36,8 +40,8 @@ export default function AttendancePage() {
   };
 
   useEffect(() => {
-    loadAttendance(date);
-  }, [date]);
+    loadAttendance(mode === "single" ? date : startDate);
+  }, [date, mode, startDate]);
 
   const updateRow = (idx: number, patch: Partial<AttendanceRow>) => {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
@@ -45,16 +49,24 @@ export default function AttendancePage() {
 
   const handleSave = async () => {
     setSaving(true);
-    setSavedBanner(false);
+    setSavedBanner("");
     try {
+      const payload =
+        mode === "single"
+          ? { date, records: rows }
+          : { startDate, endDate, records: rows };
       const res = await fetch("/api/employees/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date, records: rows }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
-        setSavedBanner(true);
-        await loadAttendance(date);
+        const data = await res.json();
+        setSavedBanner(
+          mode === "single"
+            ? `Attendance saved for ${date}.`
+            : `Attendance saved across ${data.daysUpdated ?? ""} days (${startDate} to ${endDate}).`
+        );
       }
     } finally {
       setSaving(false);
@@ -73,17 +85,57 @@ export default function AttendancePage() {
             <p className="text-sm text-slate-500">Mark attendance and overtime hours for active staff.</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="px-3 py-2 border border-slate-300 rounded-lg bg-white text-sm font-medium"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+            <button
+              type="button"
+              onClick={() => setMode("single")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                mode === "single" ? "bg-slate-900 text-white" : "text-slate-600"
+              }`}
+            >
+              Single Day
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("range")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                mode === "range" ? "bg-slate-900 text-white" : "text-slate-600"
+              }`}
+            >
+              Multiple Days
+            </button>
+          </div>
+
+          {mode === "single" ? (
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm font-medium"
+            />
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm font-medium"
+              />
+              <span className="text-xs text-slate-400">to</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="px-3 py-2 border border-slate-300 rounded-xl bg-white text-sm font-medium"
+              />
+            </div>
+          )}
+
           <button
             onClick={handleSave}
             disabled={saving || rows.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             {saving ? "Saving..." : "Save Attendance"}
@@ -94,7 +146,7 @@ export default function AttendancePage() {
       {savedBanner && (
         <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4" />
-          Attendance saved for {date}.
+          {savedBanner}
         </div>
       )}
 

@@ -1,7 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Save, ShieldCheck, Building, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  Save,
+  ShieldCheck,
+  Building,
+  CheckCircle2,
+  AlertCircle,
+  Tags,
+  Plus,
+  Trash2,
+  Pencil,
+} from "lucide-react";
+
+type ExpCat = {
+  id: string;
+  name: string;
+  slug: string;
+  color: string;
+  isSystem: boolean;
+};
 
 export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -29,7 +47,19 @@ export default function SettingsPage() {
     confirmPassword: "",
   });
 
+  const [expCats, setExpCats] = useState<ExpCat[]>([]);
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatColor, setNewCatColor] = useState("emerald");
+  const [editingCat, setEditingCat] = useState<ExpCat | null>(null);
+  const [catMsg, setCatMsg] = useState<string>("");
+
+  const loadCategories = async () => {
+    const res = await fetch("/api/expense-categories");
+    if (res.ok) setExpCats(await res.json());
+  };
+
   useEffect(() => {
+    loadCategories();
     fetch("/api/settings")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
@@ -114,6 +144,49 @@ export default function SettingsPage() {
       }
     } finally {
       setSavingPwd(false);
+    }
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    setCatMsg("");
+    const res = await fetch("/api/expense-categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newCatName, color: newCatColor }),
+    });
+    if (res.ok) {
+      setNewCatName("");
+      setCatMsg("Category added! It now appears as a tile on Expenses.");
+      await loadCategories();
+    }
+  };
+
+  const handleSaveEditCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCat) return;
+    const res = await fetch("/api/expense-categories", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: editingCat.id,
+        name: editingCat.name,
+        color: editingCat.color,
+      }),
+    });
+    if (res.ok) {
+      setEditingCat(null);
+      setCatMsg("Category updated.");
+      await loadCategories();
+    }
+  };
+
+  const handleDeleteCategory = async (id: string) => {
+    if (!confirm("Delete this custom expense category?")) return;
+    const res = await fetch(`/api/expense-categories?id=${id}`, { method: "DELETE" });
+    if (res.ok) {
+      await loadCategories();
     }
   };
 
@@ -378,6 +451,132 @@ export default function SettingsPage() {
           </form>
         </section>
       </div>
+
+      {/* Expense Categories Management */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+            <Tags className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="font-bold text-slate-900">Expense Categories</h2>
+            <p className="text-xs text-slate-500">
+              Add or rename expense categories — each category creates a live summary tile on the Expenses page.
+            </p>
+          </div>
+        </div>
+
+        {catMsg && (
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4" />
+            {catMsg}
+          </div>
+        )}
+
+        <form onSubmit={handleAddCategory} className="flex flex-col sm:flex-row gap-2">
+          <input
+            value={newCatName}
+            onChange={(e) => setNewCatName(e.target.value)}
+            placeholder="New category name (e.g. Tyres, Toll & Permit)"
+            className="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-sm"
+          />
+          <select
+            value={newCatColor}
+            onChange={(e) => setNewCatColor(e.target.value)}
+            className="px-3 py-2 border border-slate-300 rounded-xl text-sm"
+          >
+            <option value="emerald">Emerald</option>
+            <option value="amber">Amber</option>
+            <option value="purple">Purple</option>
+            <option value="indigo">Indigo</option>
+            <option value="rose">Rose</option>
+            <option value="cyan">Cyan</option>
+            <option value="slate">Slate</option>
+          </select>
+          <button
+            type="submit"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Add Category
+          </button>
+        </form>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {expCats.map((cat) => (
+            <div
+              key={cat.id}
+              className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2"
+            >
+              {editingCat?.id === cat.id ? (
+                <form onSubmit={handleSaveEditCategory} className="w-full space-y-2">
+                  <input
+                    value={editingCat.name}
+                    onChange={(e) =>
+                      setEditingCat({ ...editingCat, name: e.target.value })
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
+                  />
+                  <div className="flex gap-1.5">
+                    <select
+                      value={editingCat.color}
+                      onChange={(e) =>
+                        setEditingCat({ ...editingCat, color: e.target.value })
+                      }
+                      className="flex-1 px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                    >
+                      <option value="amber">Amber</option>
+                      <option value="purple">Purple</option>
+                      <option value="indigo">Indigo</option>
+                      <option value="slate">Slate</option>
+                      <option value="emerald">Emerald</option>
+                      <option value="rose">Rose</option>
+                      <option value="cyan">Cyan</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-semibold"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm text-slate-900 truncate">
+                      {cat.name}
+                    </div>
+                    <div className="text-[11px] text-slate-400 capitalize">
+                      {cat.color} {cat.isSystem ? "• Core" : "• Custom"}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setEditingCat(cat)}
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white"
+                      title="Edit category"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    {!cat.isSystem && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategory(cat.id)}
+                        className="p-1.5 rounded-lg text-red-500 hover:text-red-700 hover:bg-red-50"
+                        title="Delete category"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

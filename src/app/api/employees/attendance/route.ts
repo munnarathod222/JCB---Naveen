@@ -3,7 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
 const bulkSchema = z.object({
-  date: z.string().min(1),
+  date: z.string().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
   records: z.array(
     z.object({
       employeeId: z.string(),
@@ -57,35 +59,56 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid attendance payload" }, { status: 400 });
     }
-    const targetDate = new Date(`${parsed.data.date}T00:00:00.000Z`);
-    targetDate.setUTCHours(0, 0, 0, 0);
+    const startStr = parsed.data.startDate || parsed.data.date;
+    const endStr = parsed.data.endDate || parsed.data.date;
+    if (!startStr || !endStr) {
+      return NextResponse.json({ error: "Date or date range is required" }, { status: 400 });
+    }
+
+    const start = new Date(`${startStr}T00:00:00.000Z`);
+    const end = new Date(`${endStr}T00:00:00.000Z`);
+    if (end < start) {
+      return NextResponse.json(
+        { error: "End date must be on or after start date" },
+        { status: 400 }
+      );
+    }
+
+    const datesToSave: Date[] = [];
+    const cursor = new Date(start);
+    while (cursor <= end && datesToSave.length < 31) {
+      datesToSave.push(new Date(cursor));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
 
     await prisma.$transaction(
-      parsed.data.records.map((rec) =>
-        prisma.attendance.upsert({
-          where: {
-            employeeId_date: {
+      datesToSave.flatMap((targetDate) =>
+        parsed.data.records.map((rec) =>
+          prisma.attendance.upsert({
+            where: {
+              employeeId_date: {
+                employeeId: rec.employeeId,
+                date: targetDate,
+              },
+            },
+            update: {
+              status: rec.status,
+              overtimeHours: rec.overtimeHours,
+              notes: rec.notes || null,
+            },
+            create: {
               employeeId: rec.employeeId,
               date: targetDate,
+              status: rec.status,
+              overtimeHours: rec.overtimeHours,
+              notes: rec.notes || null,
             },
-          },
-          update: {
-            status: rec.status,
-            overtimeHours: rec.overtimeHours,
-            notes: rec.notes || null,
-          },
-          create: {
-            employeeId: rec.employeeId,
-            date: targetDate,
-            status: rec.status,
-            overtimeHours: rec.overtimeHours,
-            notes: rec.notes || null,
-          },
-        })
+          })
+        )
       )
     );
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, daysUpdated: datesToSave.length });
   } catch (err) {
     console.error("POST /api/employees/attendance error:", err);
     return NextResponse.json({ error: "Failed to save attendance" }, { status: 500 });

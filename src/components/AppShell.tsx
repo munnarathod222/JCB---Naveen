@@ -16,11 +16,14 @@ import {
   Menu,
   X,
   HardHat,
-  Plus,
   FileText,
   IdCard,
   BarChart3,
+  Receipt,
+  Banknote,
+  IndianRupee,
 } from "lucide-react";
+import { QuickActionDrawers, type QuickDrawerType } from "@/components/QuickActionDrawers";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -47,6 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState<QuickDrawerType>(null);
 
   if (pathname === "/login") {
     return <>{children}</>;
@@ -190,21 +194,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href="/trips"
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-xs transition-colors shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Trip</span>
-            </Link>
-            <Link
-              href="/expenses"
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs transition-colors"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Expense</span>
-            </Link>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-100 border border-slate-200/80">
+              <button
+                type="button"
+                onClick={() => setActiveDrawer("trip")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-xs transition-colors cursor-pointer"
+                title="Log New Trip"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">+ Trip</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDrawer("expense")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-slate-200 font-semibold text-xs transition-colors cursor-pointer"
+                title="Log Expense"
+              >
+                <Receipt className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">+ Expense</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDrawer("advance")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-slate-200 font-semibold text-xs transition-colors cursor-pointer"
+                title="Log Driver Advance"
+              >
+                <Banknote className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">+ Advance</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDrawer("payment")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors cursor-pointer"
+                title="Record Payment Received"
+              >
+                <IndianRupee className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">+ Payment</span>
+              </button>
+            </div>
             <Link
               href="/settings"
               className="hidden sm:inline-flex p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600"
@@ -257,6 +285,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span>More</span>
         </button>
       </nav>
+
+      <QuickActionDrawers
+        activeDrawer={activeDrawer}
+        onClose={() => setActiveDrawer(null)}
+      />
     </div>
   );
 }

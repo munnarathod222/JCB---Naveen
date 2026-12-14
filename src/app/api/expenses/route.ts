@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { ensureDefaultExpenseCategories } from "@/lib/expenseCategories";
 import { z } from "zod";
 
 const CATEGORY_SUBCATEGORIES: Record<string, string[]> = {
@@ -8,10 +9,42 @@ const CATEGORY_SUBCATEGORIES: Record<string, string[]> = {
   EMI: ["TRUCK_EMI"],
 };
 
+function getMonthBounds(month: string) {
+  const [yStr, mStr] = month.split("-");
+  const year = Number(yStr);
+  const mon = Number(mStr);
+  const start = new Date(Date.UTC(year, mon - 1, 1, 0, 0, 0));
+  const end = new Date(Date.UTC(year, mon, 1, 0, 0, 0));
+  return { start, end };
+}
+
+function matchesTileSlug(
+  e: { category: string; subcategory: string; customCategoryId: string | null },
+  cat: { id: string; slug: string }
+): boolean {
+  if (e.customCategoryId === cat.id) return true;
+  if (e.customCategoryId) return false;
+  if (cat.slug === "FUEL") return e.category === "REGULAR" && e.subcategory === "FUEL";
+  if (cat.slug === "MAINTENANCE")
+    return e.category === "REGULAR" && e.subcategory === "MAINTENANCE";
+  if (cat.slug === "DRIVER") return e.category === "DRIVER";
+  if (cat.slug === "OTHER_EMI") {
+    return (
+      e.category === "EMI" ||
+      (e.category === "REGULAR" && ["MISCELLANEOUS", "OTHER"].includes(e.subcategory))
+    );
+  }
+  return false;
+}
+
 const createExpenseSchema = z.object({
   category: z.enum(["REGULAR", "DRIVER", "EMI"]),
   subcategory: z.string().min(1),
+  customCategoryId: z.string().optional().nullable(),
   amount: z.coerce.number().positive("Amount must be > 0"),
+  liters: z.coerce.number().min(0).optional().nullable(),
+  paymentMode: z.string().default("UPI"),
+  vendorName: z.string().optional().nullable(),
   date: z.string().min(1),
   jcbId: z.string().optional().nullable(),
   employeeId: z.string().optional().nullable(),
@@ -21,39 +54,64 @@ const createExpenseSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const category = req.nextUrl.searchParams.get("category") || undefined;
+    await ensureDefaultExpenseCategories();
+
+    const month = req.nextUrl.searchParams.get("month") || "";
+    const jcbId = req.nextUrl.searchParams.get("jcbId") || "";
+    const tileId = req.nextUrl.searchParams.get("tileId") || "";
     const limitParam = Number(req.nextUrl.searchParams.get("limit") || 50);
     const take = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : 50;
 
-    const [expenses, allForTotals] = await Promise.all([
+    const dateFilter = month ? getMonthBounds(month) : null;
+
+    const [categories, monthExpenses] = await Promise.all([
+      prisma.expenseCategory.findMany({
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      }),
       prisma.expense.findMany({
-        where: category ? { category } : undefined,
+        where: {
+          ...(dateFilter ? { date: { gte: dateFilter.start, lt: dateFilter.end } } : {}),
+          ...(jcbId && jcbId !== "ALL" ? { jcbId } : {}),
+        },
         include: {
           jcb: { select: { id: true, name: true } },
           employee: { select: { id: true, name: true } },
+          customCategory: { select: { id: true, name: true, slug: true, color: true } },
         },
         orderBy: { date: "desc" },
-        take,
-      }),
-      prisma.expense.findMany({
-        select: { category: true, amount: true },
       }),
     ]);
 
-    const totals = {
-      ALL: 0,
-      REGULAR: 0,
-      DRIVER: 0,
-      EMI: 0,
-    };
-    for (const e of allForTotals) {
-      totals.ALL += e.amount;
-      if (e.category === "REGULAR") totals.REGULAR += e.amount;
-      if (e.category === "DRIVER") totals.DRIVER += e.amount;
-      if (e.category === "EMI") totals.EMI += e.amount;
-    }
+    const totalMonthly = monthExpenses.reduce((s, e) => s + e.amount, 0);
 
-    return NextResponse.json({ expenses, totals });
+    const tileSummaries = categories.map((cat) => {
+      const matched = monthExpenses.filter((e) => matchesTileSlug(e, cat));
+      const amount = matched.reduce((s, e) => s + e.amount, 0);
+      const liters = matched.reduce((s, e) => s + (e.liters ?? 0), 0);
+      const count = matched.length;
+      const pct = totalMonthly > 0 ? Math.round((amount / totalMonthly) * 100) : 0;
+      return {
+        id: cat.id,
+        name: cat.name,
+        slug: cat.slug,
+        color: cat.color,
+        amount,
+        liters: Math.round(liters * 10) / 10,
+        count,
+        pct,
+      };
+    });
+
+    const activeCat = tileId ? categories.find((c) => c.id === tileId) : null;
+    const filteredExpenses = activeCat
+      ? monthExpenses.filter((e) => matchesTileSlug(e, activeCat))
+      : monthExpenses;
+
+    return NextResponse.json({
+      expenses: filteredExpenses.slice(0, take),
+      totalMonthly,
+      tileSummaries,
+    });
   } catch (err) {
     console.error("GET /api/expenses error:", err);
     return NextResponse.json({ error: "Failed to load expenses" }, { status: 500 });
@@ -84,7 +142,11 @@ export async function POST(req: NextRequest) {
       data: {
         category: d.category,
         subcategory: d.subcategory,
+        customCategoryId: d.customCategoryId || null,
         amount: d.amount,
+        liters: d.liters ?? null,
+        paymentMode: d.paymentMode || "UPI",
+        vendorName: d.vendorName || null,
         date: new Date(d.date),
         jcbId: d.jcbId || null,
         employeeId: d.employeeId || null,
@@ -94,6 +156,7 @@ export async function POST(req: NextRequest) {
       include: {
         jcb: { select: { id: true, name: true } },
         employee: { select: { id: true, name: true } },
+        customCategory: { select: { id: true, name: true, slug: true, color: true } },
       },
     });
 
