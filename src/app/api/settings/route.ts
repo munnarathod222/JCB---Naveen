@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ensureDefaultUserAndSettings, getSessionUser } from "@/lib/auth";
+import { ensureSeededBankAccounts } from "@/lib/bankAccounts";
 import { z } from "zod";
 
 const updateSettingsSchema = z.object({
@@ -23,11 +24,12 @@ const updateSettingsSchema = z.object({
 export async function GET() {
   try {
     await ensureDefaultUserAndSettings();
-    const [settings, session] = await Promise.all([
+    const [settings, session, bankAccounts] = await Promise.all([
       prisma.appSetting.findUnique({ where: { id: "default" } }),
       getSessionUser(),
+      ensureSeededBankAccounts(),
     ]);
-    return NextResponse.json({ settings, user: session });
+    return NextResponse.json({ settings, user: session, bankAccounts });
   } catch (err) {
     console.error("GET /api/settings error:", err);
     return NextResponse.json({ error: "Failed to load settings" }, { status: 500 });

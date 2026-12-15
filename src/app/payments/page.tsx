@@ -60,11 +60,29 @@ type RecentPayment = {
   client: { id: string; name: string };
 };
 
+type BankAccountOpt = {
+  id: string;
+  label: string;
+  companyName: string | null;
+  address: string | null;
+  upiId: string | null;
+  upiNumber: string | null;
+  upiQrUrl: string | null;
+  bankName: string | null;
+  branchName: string | null;
+  accountHolder: string | null;
+  accountNumber: string | null;
+  ifscCode: string | null;
+  isDefault: boolean;
+};
+
 export default function PaymentsAndLedgerPage() {
   const [tab, setTab] = useState<"dues" | "ledger" | "received">("dues");
   const [dueTrips, setDueTrips] = useState<DueTrip[]>([]);
   const [recentPayments, setRecentPayments] = useState<RecentPayment[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);
+  const [bankAccounts, setBankAccounts] = useState<BankAccountOpt[]>([]);
+  const [selectedBankId, setSelectedBankId] = useState<string>("");
   const [settings, setSettings] = useState<PaymentDetailsInfo>({
     upiId: null,
     upiNumber: null,
@@ -130,6 +148,13 @@ export default function PaymentsAndLedgerPage() {
             companyName: sData.settings.companyName ?? "JCB Fleet Pro",
           });
         }
+        if (Array.isArray(sData?.bankAccounts)) {
+          setBankAccounts(sData.bankAccounts);
+          const def =
+            sData.bankAccounts.find((b: BankAccountOpt) => b.isDefault) ||
+            sData.bankAccounts[0];
+          if (def) setSelectedBankId((prev) => prev || def.id);
+        }
       }
     } finally {
       setLoading(false);
@@ -157,10 +182,24 @@ export default function PaymentsAndLedgerPage() {
     setPayRef("");
   };
 
+  const selectedBank = bankAccounts.find((b) => b.id === selectedBankId) || null;
+  const activePaymentInfo: PaymentDetailsInfo = selectedBank
+    ? {
+        upiId: selectedBank.upiId,
+        upiNumber: selectedBank.upiNumber,
+        upiQrUrl: selectedBank.upiQrUrl,
+        bankName: selectedBank.bankName,
+        accountHolder: selectedBank.accountHolder,
+        accountNumber: selectedBank.accountNumber,
+        ifscCode: selectedBank.ifscCode,
+        companyName: selectedBank.companyName || settings.companyName,
+      }
+    : settings;
+
   const handleCopyQr = async () => {
-    if (!settings.upiQrUrl) return;
+    if (!activePaymentInfo.upiQrUrl) return;
     try {
-      const res = await fetch(settings.upiQrUrl);
+      const res = await fetch(activePaymentInfo.upiQrUrl);
       const blob = await res.blob();
       const img = new Image();
       const url = URL.createObjectURL(blob);
@@ -203,11 +242,11 @@ export default function PaymentsAndLedgerPage() {
       workLocation: trip.workLocation,
       workedHours: trip.workedHours,
       ratePerHour: trip.ratePerHour,
-      ...settings,
+      ...activePaymentInfo,
     });
-    if (settings.upiQrUrl && navigator.share) {
+    if (activePaymentInfo.upiQrUrl && navigator.share) {
       try {
-        const res = await fetch(settings.upiQrUrl);
+        const res = await fetch(activePaymentInfo.upiQrUrl);
         const blob = await res.blob();
         const file = new File([blob], "upi-qr.webp", { type: blob.type || "image/png" });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -228,7 +267,7 @@ export default function PaymentsAndLedgerPage() {
         workLocation: trip.workLocation,
         workedHours: trip.workedHours,
         ratePerHour: trip.ratePerHour,
-        ...settings,
+        ...activePaymentInfo,
       }),
       "_blank"
     );
@@ -973,10 +1012,31 @@ export default function PaymentsAndLedgerPage() {
               </span>
             </div>
 
-            {settings.upiQrUrl && (
+            {bankAccounts.length > 0 && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Select Bank / Payment Account
+                </label>
+                <select
+                  value={selectedBankId}
+                  onChange={(e) => setSelectedBankId(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-slate-50 font-medium"
+                >
+                  {bankAccounts.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.label}
+                      {b.bankName ? ` — ${b.bankName}` : ""}
+                      {b.isDefault ? " (Default)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {activePaymentInfo.upiQrUrl && (
               <div className="flex flex-col items-center gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50">
                 <img
-                  src={settings.upiQrUrl}
+                  src={activePaymentInfo.upiQrUrl}
                   alt="UPI QR Code"
                   className="w-40 h-40 object-contain rounded-lg bg-white p-1"
                 />
@@ -999,7 +1059,7 @@ export default function PaymentsAndLedgerPage() {
                     )}
                   </button>
                   <a
-                    href={settings.upiQrUrl}
+                    href={activePaymentInfo.upiQrUrl}
                     download="upi-qr.webp"
                     className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline"
                   >
@@ -1019,12 +1079,12 @@ export default function PaymentsAndLedgerPage() {
                 workLocation: requestTrip.trip.workLocation,
                 workedHours: requestTrip.trip.workedHours,
                 ratePerHour: requestTrip.trip.ratePerHour,
-                ...settings,
+                ...activePaymentInfo,
               })}
             </pre>
 
             <div className="flex flex-col sm:flex-row gap-2">
-              {settings.upiQrUrl && (
+              {activePaymentInfo.upiQrUrl && (
                 <button
                   type="button"
                   onClick={handleShareWithQr}
@@ -1044,7 +1104,7 @@ export default function PaymentsAndLedgerPage() {
                   workLocation: requestTrip.trip.workLocation,
                   workedHours: requestTrip.trip.workedHours,
                   ratePerHour: requestTrip.trip.ratePerHour,
-                  ...settings,
+                  ...activePaymentInfo,
                 })}
                 target="_blank"
                 rel="noreferrer"

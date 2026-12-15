@@ -286,6 +286,24 @@ model AppSetting {
   updatedAt         DateTime @updatedAt
 }
 
+model BankAccount {
+  id            String   @id @default(cuid())
+  label         String
+  companyName   String?
+  address       String?
+  upiId         String?
+  upiNumber     String?
+  upiQrUrl      String?
+  bankName      String?
+  branchName    String?
+  accountHolder String?
+  accountNumber String?
+  ifscCode      String?
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
 model JcbLoan {
   id              String   @id @default(cuid())
   jcbId           String   @unique

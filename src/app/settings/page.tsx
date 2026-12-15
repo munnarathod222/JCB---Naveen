@@ -15,9 +15,27 @@ import {
   History,
   Upload,
   QrCode,
+  Landmark,
+  Star,
 } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { compressImageFile } from "@/lib/compressImage";
+
+type BankAccountItem = {
+  id: string;
+  label: string;
+  companyName: string | null;
+  address: string | null;
+  upiId: string | null;
+  upiNumber: string | null;
+  upiQrUrl: string | null;
+  bankName: string | null;
+  branchName: string | null;
+  accountHolder: string | null;
+  accountNumber: string | null;
+  ifscCode: string | null;
+  isDefault: boolean;
+};
 
 type ExpCat = {
   id: string;
@@ -69,6 +87,31 @@ export default function SettingsPage() {
     { id: string; username: string; action: string; summary: string; createdAt: string }[]
   >([]);
 
+  const [bankAccounts, setBankAccounts] = useState<BankAccountItem[]>([]);
+  const [showBankModal, setShowBankModal] = useState(false);
+  const [editingBankId, setEditingBankId] = useState<string | null>(null);
+  const [savingBank, setSavingBank] = useState(false);
+  const [uploadingBankQr, setUploadingBankQr] = useState(false);
+  const [bankForm, setBankForm] = useState({
+    label: "",
+    companyName: "",
+    address: "",
+    upiId: "",
+    upiNumber: "",
+    upiQrUrl: "",
+    bankName: "",
+    branchName: "",
+    accountHolder: "",
+    accountNumber: "",
+    ifscCode: "",
+    isDefault: false,
+  });
+
+  const loadBankAccounts = async () => {
+    const res = await fetch("/api/bank-accounts");
+    if (res.ok) setBankAccounts(await res.json());
+  };
+
   const loadCategories = async () => {
     const res = await fetch("/api/expense-categories");
     if (res.ok) setExpCats(await res.json());
@@ -76,6 +119,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     loadCategories();
+    loadBankAccounts();
     fetch("/api/audit")
       .then((r) => (r.ok ? r.json() : []))
       .then((d) => setAuditLogs(d));
@@ -232,6 +276,99 @@ export default function SettingsPage() {
     if (res.ok) {
       await loadCategories();
     }
+  };
+
+  const openAddBank = () => {
+    setEditingBankId(null);
+    setBankForm({
+      label: "",
+      companyName: biz.companyName || "",
+      address: biz.address || "",
+      upiId: "",
+      upiNumber: "",
+      upiQrUrl: "",
+      bankName: "",
+      branchName: "",
+      accountHolder: "",
+      accountNumber: "",
+      ifscCode: "",
+      isDefault: bankAccounts.length === 0,
+    });
+    setShowBankModal(true);
+  };
+
+  const openEditBank = (acc: BankAccountItem) => {
+    setEditingBankId(acc.id);
+    setBankForm({
+      label: acc.label,
+      companyName: acc.companyName ?? "",
+      address: acc.address ?? "",
+      upiId: acc.upiId ?? "",
+      upiNumber: acc.upiNumber ?? "",
+      upiQrUrl: acc.upiQrUrl ?? "",
+      bankName: acc.bankName ?? "",
+      branchName: acc.branchName ?? "",
+      accountHolder: acc.accountHolder ?? "",
+      accountNumber: acc.accountNumber ?? "",
+      ifscCode: acc.ifscCode ?? "",
+      isDefault: acc.isDefault,
+    });
+    setShowBankModal(true);
+  };
+
+  const handleBankQrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
+    setUploadingBankQr(true);
+    try {
+      const { file } = await compressImageFile(rawFile, "doc");
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "upi-qr");
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        setBankForm((f) => ({ ...f, upiQrUrl: data.url }));
+      }
+    } finally {
+      setUploadingBankQr(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleSaveBank = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingBank(true);
+    try {
+      const res = await fetch("/api/bank-accounts", {
+        method: editingBankId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingBankId ? { id: editingBankId, ...bankForm } : bankForm),
+      });
+      if (res.ok) {
+        setShowBankModal(false);
+        await loadBankAccounts();
+      }
+    } finally {
+      setSavingBank(false);
+    }
+  };
+
+  const handleSetDefaultBank = async (id: string) => {
+    const res = await fetch("/api/bank-accounts", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, action: "SET_DEFAULT" }),
+    });
+    if (res.ok) {
+      await loadBankAccounts();
+    }
+  };
+
+  const handleDeleteBank = async (acc: BankAccountItem) => {
+    if (!confirm(`Delete bank account "${acc.label}"?`)) return;
+    const res = await fetch(`/api/bank-accounts?id=${acc.id}`, { method: "DELETE" });
+    if (res.ok) await loadBankAccounts();
   };
 
   if (loading) {
@@ -581,6 +718,339 @@ export default function SettingsPage() {
           </form>
         </section>
       </div>
+
+      {/* Saved Bank & UPI Accounts (Multi-Account + Separate QR Codes) */}
+      <section className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <Landmark className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="font-bold text-slate-900">
+                Saved Bank &amp; UPI Accounts ({bankAccounts.length})
+              </h2>
+              <p className="text-xs text-slate-500">
+                Add multiple bank accounts with separate addresses &amp; QR codes. Mark one as Default or switch anytime from a dropdown.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {bankAccounts.length > 0 && (
+              <select
+                value={bankAccounts.find((b) => b.isDefault)?.id || ""}
+                onChange={(e) => {
+                  if (e.target.value) handleSetDefaultBank(e.target.value);
+                }}
+                className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold bg-slate-50"
+                title="Switch Default Bank Account"
+              >
+                {bankAccounts.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    Default: {b.label} {b.bankName ? `(${b.bankName})` : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={openAddBank}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add Bank Account
+            </button>
+          </div>
+        </div>
+
+        {bankAccounts.length === 0 ? (
+          <div className="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
+            No bank accounts saved yet. Click <strong>Add Bank Account</strong> to add your bank details, address, and QR code.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {bankAccounts.map((acc) => (
+              <div
+                key={acc.id}
+                className={`p-4 rounded-2xl border space-y-3 flex flex-col justify-between ${
+                  acc.isDefault
+                    ? "border-emerald-300 bg-emerald-50/40"
+                    : "border-slate-200 bg-slate-50/60"
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-slate-900 text-sm">{acc.label}</div>
+                      {acc.companyName && (
+                        <div className="text-xs text-slate-500">{acc.companyName}</div>
+                      )}
+                    </div>
+                    {acc.isDefault && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                        <Star className="w-3 h-3 fill-emerald-600 text-emerald-600" />
+                        Default
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    {acc.upiQrUrl ? (
+                      <img
+                        src={acc.upiQrUrl}
+                        alt={`${acc.label} QR`}
+                        className="w-16 h-16 rounded-xl object-contain bg-white border border-slate-200 p-1 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-16 h-16 rounded-xl bg-white border border-slate-200 text-slate-300 flex items-center justify-center shrink-0">
+                        <QrCode className="w-6 h-6" />
+                      </div>
+                    )}
+                    <div className="text-xs text-slate-600 space-y-0.5 min-w-0">
+                      {acc.upiId && (
+                        <div className="truncate">
+                          UPI: <strong>{acc.upiId}</strong>
+                        </div>
+                      )}
+                      {acc.upiNumber && <div>No: {acc.upiNumber}</div>}
+                      {acc.bankName && (
+                        <div className="truncate">
+                          {acc.bankName}
+                          {acc.branchName ? ` (${acc.branchName})` : ""}
+                        </div>
+                      )}
+                      {acc.accountNumber && (
+                        <div className="font-mono text-[11px]">A/C: {acc.accountNumber}</div>
+                      )}
+                      {acc.ifscCode && (
+                        <div className="font-mono text-[11px]">IFSC: {acc.ifscCode}</div>
+                      )}
+                      {acc.address && (
+                        <div className="text-[11px] text-slate-500 line-clamp-2">{acc.address}</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
+                  {!acc.isDefault ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSetDefaultBank(acc.id)}
+                      className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                    >
+                      Mark Default
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-medium text-emerald-700">Active Default</span>
+                  )}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditBank(acc)}
+                      className="p-1.5 rounded-lg text-slate-600 hover:bg-white cursor-pointer"
+                      title="Edit account"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteBank(acc)}
+                      className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 cursor-pointer"
+                      title="Delete account"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {showBankModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 my-8">
+            <h3 className="font-bold text-slate-900 text-lg">
+              {editingBankId ? "Edit Bank / UPI Account" : "Add Bank / UPI Account"}
+            </h3>
+            <form onSubmit={handleSaveBank} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Account Label *
+                  </label>
+                  <input
+                    required
+                    value={bankForm.label}
+                    onChange={(e) => setBankForm({ ...bankForm, label: e.target.value })}
+                    placeholder="e.g. SBI Main / HDFC Fleet"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Company / Display Name
+                  </label>
+                  <input
+                    value={bankForm.companyName}
+                    onChange={(e) => setBankForm({ ...bankForm, companyName: e.target.value })}
+                    placeholder="Optional override"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Address / Branch Address
+                </label>
+                <input
+                  value={bankForm.address}
+                  onChange={(e) => setBankForm({ ...bankForm, address: e.target.value })}
+                  placeholder="Billing or branch address"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">UPI ID</label>
+                  <input
+                    value={bankForm.upiId}
+                    onChange={(e) => setBankForm({ ...bankForm, upiId: e.target.value })}
+                    placeholder="e.g. naveen@axis"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    PhonePe / GPay No
+                  </label>
+                  <input
+                    value={bankForm.upiNumber}
+                    onChange={(e) => setBankForm({ ...bankForm, upiNumber: e.target.value })}
+                    placeholder="10-digit mobile"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">Bank Name</label>
+                  <input
+                    value={bankForm.bankName}
+                    onChange={(e) => setBankForm({ ...bankForm, bankName: e.target.value })}
+                    placeholder="e.g. State Bank of India"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Branch Name
+                  </label>
+                  <input
+                    value={bankForm.branchName}
+                    onChange={(e) => setBankForm({ ...bankForm, branchName: e.target.value })}
+                    placeholder="Optional branch"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Account Holder
+                  </label>
+                  <input
+                    value={bankForm.accountHolder}
+                    onChange={(e) => setBankForm({ ...bankForm, accountHolder: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Account Number
+                  </label>
+                  <input
+                    value={bankForm.accountNumber}
+                    onChange={(e) => setBankForm({ ...bankForm, accountNumber: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 items-center">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">IFSC Code</label>
+                  <input
+                    value={bankForm.ifscCode}
+                    onChange={(e) => setBankForm({ ...bankForm, ifscCode: e.target.value })}
+                    placeholder="e.g. SBIN0021495"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={bankForm.isDefault}
+                    onChange={(e) => setBankForm({ ...bankForm, isDefault: e.target.checked })}
+                    className="w-4 h-4 accent-amber-500"
+                  />
+                  Mark as Default Account
+                </label>
+              </div>
+
+              <div className="flex items-center gap-3 pt-1">
+                {bankForm.upiQrUrl ? (
+                  <img
+                    src={bankForm.upiQrUrl}
+                    alt="Account QR"
+                    className="w-16 h-16 rounded-xl object-contain border border-slate-200 bg-white p-1"
+                  />
+                ) : (
+                  <div className="w-16 h-16 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                    <QrCode className="w-6 h-6" />
+                  </div>
+                )}
+                <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  {uploadingBankQr
+                    ? "Uploading QR..."
+                    : bankForm.upiQrUrl
+                    ? "Change QR Image"
+                    : "Upload QR for this Account"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleBankQrUpload}
+                    className="hidden"
+                    disabled={uploadingBankQr}
+                  />
+                </label>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBankModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBank}
+                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {savingBank ? "Saving..." : "Save Account"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Expense Categories Management */}
       <section className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs space-y-4">
