@@ -25,6 +25,8 @@ import {
   PieChart,
   Calculator,
   FileSpreadsheet,
+  BookOpen,
+  FileCheck2,
 } from "lucide-react";
 import { QuickActionDrawers, type QuickDrawerType } from "@/components/QuickActionDrawers";
 
@@ -37,6 +39,8 @@ const NAV_ITEMS = [
   { href: "/clients", label: "Clients", icon: Building2 },
   { href: "/trips", label: "Trip Logs", icon: Clock },
   { href: "/payments", label: "Payments & Ledger", icon: ReceiptIndianRupee },
+  { href: "/cashbook", label: "Cashbook", icon: BookOpen },
+  { href: "/quotes", label: "Quote Maker", icon: FileCheck2 },
   { href: "/expenses", label: "Expenses", icon: Wallet },
   { href: "/emi", label: "EMI Calculator", icon: Calculator },
   { href: "/analytics", label: "ROI & Breakeven", icon: BarChart3 },

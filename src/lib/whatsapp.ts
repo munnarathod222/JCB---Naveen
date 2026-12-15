@@ -35,6 +35,10 @@ export function buildPaymentReminderText(params: {
 
   lines.push(`- *Balance Due: ${formatCurrency(params.dueAmount)}*`);
 
+  if (params.upiQrUrl) {
+    lines.push("", "📲 *Please pay using the QR code above* (or via UPI / Bank below):");
+  }
+
   if (params.upiId || params.upiNumber) {
     lines.push("", "*UPI Payment Details:*");
     if (params.upiId) lines.push(`- UPI ID: ${params.upiId}`);

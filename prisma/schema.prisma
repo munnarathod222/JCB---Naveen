@@ -19,6 +19,8 @@ model Jcb {
   lastService250Hrs       Float         @default(0)
   lastService500Hrs       Float         @default(0)
   lastService1000Hrs      Float         @default(0)
+  lastGreaseHrs           Float         @default(0)
+  greaseIntervalHrs       Float         @default(50)
   driverMonthlySalary     Float         @default(0)
   monthlyInsuranceReserve Float         @default(0)
   defaultHourlyRate       Float         @default(1200)
@@ -34,6 +36,8 @@ model Jcb {
   assignedEmployees  Employee[]      @relation("AssignedJcb")
   driverAdvances     DriverAdvance[]
   loan               JcbLoan?
+  serviceLogs        ServiceLog[]
+  wearParts          WearPartLog[]
 }
 
 model JcbImage {
@@ -308,4 +312,73 @@ model MediaFile {
   size      Int
   data      String   // Base64 encoded file content for persistent DB storage
   createdAt DateTime @default(now())
+}
+
+model CashbookEntry {
+  id          String   @id @default(cuid())
+  date        DateTime @default(now())
+  type        String   // IN, OUT
+  mode        String   @default("CASH") // CASH, UPI, BANK_TRANSFER, CHEQUE
+  category    String   @default("OTHER") // OPENING_BALANCE, OWNER_DRAWING, DEPOSIT, OTHER
+  amount      Float
+  description String
+  notes       String?
+  createdAt   DateTime @default(now())
+}
+
+model Quote {
+  id              String    @id @default(cuid())
+  quoteNumber     String    @unique
+  clientId        String?
+  clientName      String
+  clientPhone     String?
+  jcbId           String?
+  workLocation    String?
+  scopeOfWork     String?
+  estimatedHours  Float     @default(0)
+  ratePerHour     Float     @default(1200)
+  mobilizationFee Float     @default(0)
+  gstPercent      Float     @default(0)
+  totalAmount     Float
+  validUntil      DateTime?
+  status          String    @default("DRAFT") // DRAFT, SENT, APPROVED, CONVERTED
+  notes           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model ServiceLog {
+  id           String   @id @default(cuid())
+  jcbId        String
+  intervalType String   // GREASE, 250, 500, 1000
+  serviceDate  DateTime @default(now())
+  hmrAtService Float
+  vendorName   String?
+  cost         Float    @default(0)
+  billUrl      String?
+  expenseId    String?
+  notes        String?
+  createdAt    DateTime @default(now())
+
+  jcb Jcb @relation(fields: [jcbId], references: [id], onDelete: Cascade)
+}
+
+model WearPartLog {
+  id            String    @id @default(cuid())
+  jcbId         String
+  partCategory  String    // REAR_TYRE, FRONT_TYRE, BUCKET_TOOTH, HYDRAULIC_HOSE, PIN_BUSH, OTHER
+  partName      String
+  supplierName  String
+  cost          Float     @default(0)
+  warrantyInfo  String?
+  installedDate DateTime  @default(now())
+  installedHmr  Float
+  replacedDate  DateTime?
+  replacedHmr   Float?
+  status        String    @default("ACTIVE") // ACTIVE, REPLACED
+  billUrl       String?
+  notes         String?
+  createdAt     DateTime  @default(now())
+
+  jcb Jcb @relation(fields: [jcbId], references: [id], onDelete: Cascade)
 }

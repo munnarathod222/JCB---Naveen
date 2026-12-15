@@ -31,12 +31,22 @@ export async function GET(req: NextRequest) {
       prisma.tripLog.findMany({
         where: { date: { gte: start, lt: end } },
         select: {
+          id: true,
           jcbId: true,
           date: true,
+          workLocation: true,
+          startReading: true,
+          endReading: true,
           workedHours: true,
+          ratePerHour: true,
           totalRevenue: true,
           driverBhatta: true,
+          paymentStatus: true,
+          jcb: { select: { name: true } },
+          client: { select: { name: true } },
+          employee: { select: { name: true } },
         },
+        orderBy: { date: "asc" },
       }),
       prisma.expense.findMany({
         where: { date: { gte: start, lt: end } },
@@ -135,7 +145,24 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ month, daysInMonth, machines });
+    const dayTrips = trips.map((t) => ({
+      id: t.id,
+      jcbId: t.jcbId,
+      jcbName: t.jcb.name,
+      clientName: t.client.name,
+      employeeName: t.employee?.name ?? null,
+      workLocation: t.workLocation ?? null,
+      day: new Date(t.date).getUTCDate(),
+      date: t.date.toISOString(),
+      startReading: t.startReading,
+      endReading: t.endReading,
+      workedHours: t.workedHours,
+      ratePerHour: t.ratePerHour,
+      totalRevenue: t.totalRevenue,
+      paymentStatus: t.paymentStatus,
+    }));
+
+    return NextResponse.json({ month, daysInMonth, machines, dayTrips });
   } catch (err) {
     console.error("GET /api/analytics error:", err);
     return NextResponse.json({ error: "Failed to load analytics" }, { status: 500 });

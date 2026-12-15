@@ -13,6 +13,8 @@ import {
   X,
   Pencil,
   Trash2,
+  Copy,
+  Check,
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import {
@@ -74,6 +76,7 @@ export default function PaymentsAndLedgerPage() {
     companyName: "JCB Fleet Pro",
   });
   const [requestTrip, setRequestTrip] = useState<{ trip: DueTrip; due: number } | null>(null);
+  const [copiedQr, setCopiedQr] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [payModal, setPayModal] = useState<{
@@ -152,6 +155,41 @@ export default function PaymentsAndLedgerPage() {
     setPayAmount(String(dueAmount));
     setPayMode("UPI");
     setPayRef("");
+  };
+
+  const handleCopyQr = async () => {
+    if (!settings.upiQrUrl) return;
+    try {
+      const res = await fetch(settings.upiQrUrl);
+      const blob = await res.blob();
+      const img = new Image();
+      const url = URL.createObjectURL(blob);
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("QR load failed"));
+        img.src = url;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || 400;
+      canvas.height = img.naturalHeight || 400;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
+      }
+      URL.revokeObjectURL(url);
+      const pngBlob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/png")
+      );
+      if (pngBlob && navigator.clipboard && typeof ClipboardItem !== "undefined") {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
+        setCopiedQr(true);
+        setTimeout(() => setCopiedQr(false), 3000);
+      }
+    } catch {
+      // Fallback: ignore if clipboard image copy is blocked
+    }
   };
 
   const handleShareWithQr = async () => {
@@ -942,14 +980,33 @@ export default function PaymentsAndLedgerPage() {
                   alt="UPI QR Code"
                   className="w-40 h-40 object-contain rounded-lg bg-white p-1"
                 />
-                <a
-                  href={settings.upiQrUrl}
-                  download="upi-qr.webp"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  Download QR Image
-                </a>
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={handleCopyQr}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-slate-800 hover:underline cursor-pointer"
+                  >
+                    {copiedQr ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-emerald-700">Copied! Paste in WhatsApp</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        Copy QR Image
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={settings.upiQrUrl}
+                    download="upi-qr.webp"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:underline"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download QR
+                  </a>
+                </div>
               </div>
             )}
 

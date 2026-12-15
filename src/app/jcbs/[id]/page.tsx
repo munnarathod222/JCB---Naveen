@@ -12,6 +12,9 @@ import {
   Save,
   Eye,
   Wrench,
+  MessageCircle,
+  Plus,
+  CheckCircle2,
 } from "lucide-react";
 import { formatCurrency, formatDate, formatHours, getExpiryStatus } from "@/lib/format";
 import { compressImageFile, formatBytes } from "@/lib/compressImage";
@@ -46,6 +49,7 @@ type JcbDetail = {
     emiPaid: number;
     linkedDriverSalary: number;
   };
+  lastGreaseHrs?: number;
   lastService250Hrs: number;
   lastService500Hrs: number;
   lastService1000Hrs: number;
@@ -100,11 +104,70 @@ export default function JcbDetailPage({
   const [docExpiry, setDocExpiry] = useState("");
   const [preview, setPreview] = useState<MediaPreview | null>(null);
   const [servicingInterval, setServicingInterval] = useState<ServiceInterval | null>(null);
+  const [serviceModal, setServiceModal] = useState<{
+    interval: ServiceInterval;
+    title: string;
+  } | null>(null);
+  const [svcCost, setSvcCost] = useState("0");
+  const [svcVendor, setSvcVendor] = useState("");
+  const [svcNotes, setSvcNotes] = useState("");
+  const [svcBillUrl, setSvcBillUrl] = useState("");
+  const [uploadingSvcBill, setUploadingSvcBill] = useState(false);
+
+  // Wear parts lifecycle state
+  type WearPart = {
+    id: string;
+    partCategory: string;
+    partName: string;
+    supplierName: string;
+    cost: number;
+    warrantyInfo: string | null;
+    installedDate: string;
+    installedHmr: number;
+    replacedDate: string | null;
+    replacedHmr: number | null;
+    status: string;
+    billUrl: string | null;
+    notes: string | null;
+    hoursLasted: number;
+    costPerHour: number | null;
+  };
+  type SupplierComp = {
+    supplierName: string;
+    partCategory: string;
+    totalCost: number;
+    totalHours: number;
+    count: number;
+    avgCostPerHour: number | null;
+  };
+  const [wearParts, setWearParts] = useState<WearPart[]>([]);
+  const [supplierComp, setSupplierComp] = useState<SupplierComp[]>([]);
+  const [showPartModal, setShowPartModal] = useState(false);
+  const [partForm, setPartForm] = useState({
+    partCategory: "REAR_TYRE",
+    partName: "",
+    supplierName: "",
+    cost: "",
+    warrantyInfo: "",
+    installedDate: new Date().toISOString().slice(0, 10),
+    installedHmr: "",
+    billUrl: "",
+    notes: "",
+  });
+  const [savingPart, setSavingPart] = useState(false);
 
   const loadJcb = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/jcbs/${id}`);
+      const [res, wpRes] = await Promise.all([
+        fetch(`/api/jcbs/${id}`),
+        fetch(`/api/jcbs/${id}/wear-parts`),
+      ]);
+      if (wpRes.ok) {
+        const wpData = await wpRes.json();
+        setWearParts(wpData.parts || []);
+        setSupplierComp(wpData.supplierComparison || []);
+      }
       if (res.ok) {
         const data: JcbDetail = await res.json();
         setJcb(data);
@@ -223,23 +286,120 @@ export default function JcbDetailPage({
     await loadJcb();
   };
 
-  const handleMarkServiced = async (interval: ServiceInterval) => {
-    const costStr = prompt(
-      `Mark ${interval} hr service completed at ${jcb?.runningHours ?? 0} hrs?\nEnter maintenance cost (₹) or leave 0:`,
-      "0"
-    );
-    if (costStr === null) return;
-    setServicingInterval(interval);
+  const handleSvcBillUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
+    setUploadingSvcBill(true);
+    try {
+      const { file } = await compressImageFile(rawFile, "bill");
+      const fd = new FormData();
+      fd.append("file", file);
+      const up = await fetch("/api/upload", { method: "POST", body: fd });
+      if (up.ok) {
+        const data = await up.json();
+        setSvcBillUrl(data.url);
+      }
+    } finally {
+      setUploadingSvcBill(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleMarkServiced = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!serviceModal) return;
+    setServicingInterval(serviceModal.interval);
     try {
       await fetch(`/api/jcbs/${id}/service`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ interval, cost: Number(costStr || 0) }),
+        body: JSON.stringify({
+          interval: serviceModal.interval,
+          cost: Number(svcCost || 0),
+          vendorName: svcVendor || null,
+          billUrl: svcBillUrl || null,
+          notes: svcNotes || null,
+        }),
       });
+      setServiceModal(null);
+      setSvcCost("0");
+      setSvcVendor("");
+      setSvcNotes("");
+      setSvcBillUrl("");
       await loadJcb();
     } finally {
       setServicingInterval(null);
     }
+  };
+
+  const sendServiceWhatsApp = (svc: { interval: number; title: string; hoursSince: number; hoursRemaining: number; status: string }) => {
+    if (!jcb) return;
+    const msg = [
+      `🔧 *JCB Service Alert — ${jcb.name}* (${jcb.registrationNumber})`,
+      `• Current HMR: ${jcb.runningHours} hrs`,
+      `• Service Due: ${svc.interval} hr (${svc.title})`,
+      `• Status: ${
+        svc.status === "OVERDUE"
+          ? `OVERDUE by ${Math.abs(svc.hoursRemaining)} hrs`
+          : `Due in ${svc.hoursRemaining} hrs`
+      }`,
+      "",
+      "Please schedule maintenance / greasing & upload vendor bill.",
+    ].join("\n");
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const handleAddWearPart = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPart(true);
+    try {
+      const res = await fetch(`/api/jcbs/${id}/wear-parts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...partForm,
+          cost: Number(partForm.cost || 0),
+          installedHmr: Number(partForm.installedHmr || jcb?.runningHours || 0),
+        }),
+      });
+      if (res.ok) {
+        setShowPartModal(false);
+        setPartForm({
+          partCategory: "REAR_TYRE",
+          partName: "",
+          supplierName: "",
+          cost: "",
+          warrantyInfo: "",
+          installedDate: new Date().toISOString().slice(0, 10),
+          installedHmr: String(jcb?.runningHours ?? 0),
+          billUrl: "",
+          notes: "",
+        });
+        await loadJcb();
+      }
+    } finally {
+      setSavingPart(false);
+    }
+  };
+
+  const handleMarkPartReplaced = async (partId: string) => {
+    const hmrStr = prompt(
+      `Enter machine HMR when this part was replaced (Current: ${jcb?.runningHours ?? 0} hrs):`,
+      String(jcb?.runningHours ?? 0)
+    );
+    if (hmrStr === null) return;
+    await fetch(`/api/jcbs/${id}/wear-parts`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ partId, replacedHmr: Number(hmrStr || 0) }),
+    });
+    await loadJcb();
+  };
+
+  const handleDeleteWearPart = async (partId: string) => {
+    if (!confirm("Delete this wear part record?")) return;
+    await fetch(`/api/jcbs/${id}/wear-parts?partId=${partId}`, { method: "DELETE" });
+    await loadJcb();
   };
 
   const handleDeleteMachine = async () => {
@@ -457,7 +617,7 @@ export default function JcbDetailPage({
             HMR Service Intervals (Cumulative: {formatHours(jcb.runningHours)})
           </h2>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {evaluateJcbServices(jcb).map((svc) => {
             const pct = Math.min(100, Math.round((svc.hoursSince / svc.interval) * 100));
             return (
@@ -501,23 +661,165 @@ export default function JcbDetailPage({
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-500">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                   <span>
-                    {svc.hoursSince} / {svc.interval} hrs used
+                    {svc.hoursSince} / {svc.interval} hrs
                   </span>
-                  <button
-                    type="button"
-                    disabled={servicingInterval === svc.interval}
-                    onClick={() => handleMarkServiced(svc.interval)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs disabled:opacity-50"
-                  >
-                    {servicingInterval === svc.interval ? "Saving..." : "Mark Serviced"}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {svc.status !== "OK" && (
+                      <button
+                        type="button"
+                        onClick={() => sendServiceWhatsApp(svc)}
+                        className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                        title="Send WhatsApp Service Alert"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={servicingInterval === svc.interval}
+                      onClick={() => {
+                        setSvcCost("0");
+                        setSvcVendor("");
+                        setSvcNotes("");
+                        setSvcBillUrl("");
+                        setServiceModal({ interval: svc.interval, title: svc.title });
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs disabled:opacity-50 cursor-pointer"
+                    >
+                      Mark Serviced
+                    </button>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
+      </section>
+
+      {/* Tyre, Bucket Tooth & Wear Parts Lifecycle Tracker */}
+      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-slate-900">
+              Tyre, Bucket Tooth &amp; Wear Parts Lifecycle
+            </h2>
+            <p className="text-xs text-slate-500">
+              Track high-wear parts by HMR, warranty, and supplier cost per operating hour (₹/hr).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPartForm((f) => ({
+                ...f,
+                installedHmr: String(jcb.runningHours ?? 0),
+              }));
+              setShowPartModal(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-xs cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Log Wear Part
+          </button>
+        </div>
+
+        {supplierComp.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {supplierComp.slice(0, 4).map((s) => (
+              <div
+                key={`${s.supplierName}-${s.partCategory}`}
+                className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+              >
+                <span className="font-semibold text-slate-800">{s.supplierName}</span>{" "}
+                <span className="text-slate-500">({s.partCategory.replace(/_/g, " ")})</span>:{" "}
+                <strong className="text-emerald-700">
+                  {s.avgCostPerHour != null ? `₹${s.avgCostPerHour}/hr` : "New"}
+                </strong>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {wearParts.length === 0 ? (
+          <p className="text-sm text-slate-400 py-4 text-center">
+            No tyres, bucket teeth, or hydraulic hoses logged yet.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {wearParts.map((p) => (
+              <div
+                key={p.id}
+                className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900">
+                      {p.partCategory.replace(/_/g, " ")}
+                    </span>
+                    <div className="font-bold text-slate-900 text-sm mt-1">{p.partName}</div>
+                    <div className="text-xs text-slate-500">
+                      Supplier: <strong>{p.supplierName}</strong>
+                      {p.warrantyInfo ? ` • Warranty: ${p.warrantyInfo}` : ""}
+                    </div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                      p.status === "ACTIVE"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-slate-200 text-slate-700"
+                    }`}
+                  >
+                    {p.status}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs bg-white rounded-lg p-2.5 border border-slate-200">
+                  <div>
+                    <div className="text-slate-400">Cost</div>
+                    <div className="font-bold text-slate-900">{formatCurrency(p.cost)}</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">Hours Lasted</div>
+                    <div className="font-bold text-slate-900">{p.hoursLasted} hrs</div>
+                  </div>
+                  <div>
+                    <div className="text-slate-400">Cost / Hr</div>
+                    <div className="font-bold text-emerald-700">
+                      {p.costPerHour != null ? `₹${p.costPerHour}/hr` : "—"}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                  <span>
+                    Installed {formatDate(p.installedDate)} @ {p.installedHmr}h
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {p.status === "ACTIVE" && (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkPartReplaced(p.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3 h-3" />
+                        Replaced
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteWearPart(p.id)}
+                      className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Images & Truck Docs */}
@@ -795,6 +1097,215 @@ export default function JcbDetailPage({
           </>
         )}
       </section>
+
+      {serviceModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h3 className="font-bold text-slate-900">
+              Complete {serviceModal.interval} hr — {serviceModal.title}
+            </h3>
+            <p className="text-xs text-slate-500">
+              Recording at cumulative machine HMR: <strong>{jcb.runningHours} hrs</strong>. If cost &gt; ₹0, an Expense log is automatically created.
+            </p>
+            <form onSubmit={handleMarkServiced} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Cost (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={svcCost}
+                    onChange={(e) => setSvcCost(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Vendor / Mechanic
+                  </label>
+                  <input
+                    value={svcVendor}
+                    onChange={(e) => setSvcVendor(e.target.value)}
+                    placeholder="Optional shop name"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Bill Attachment (Optional)
+                </label>
+                <label className="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-dashed border-slate-300 hover:border-amber-400 text-xs font-medium text-slate-700 cursor-pointer">
+                  <Upload className="w-4 h-4 text-amber-600" />
+                  <span>
+                    {uploadingSvcBill
+                      ? "Uploading bill..."
+                      : svcBillUrl
+                      ? "Bill Uploaded ✓ (Click to replace)"
+                      : "Upload Service / Spare Part Bill"}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={handleSvcBillUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">Notes</label>
+                <input
+                  value={svcNotes}
+                  onChange={(e) => setSvcNotes(e.target.value)}
+                  placeholder="Parts changed, oil brand, etc."
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setServiceModal(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={servicingInterval !== null}
+                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {servicingInterval !== null ? "Saving..." : "Save Service"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showPartModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 my-8">
+            <h3 className="font-bold text-slate-900">Log Wear Part Installation</h3>
+            <form onSubmit={handleAddWearPart} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Part Category *
+                  </label>
+                  <select
+                    value={partForm.partCategory}
+                    onChange={(e) => setPartForm({ ...partForm, partCategory: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  >
+                    <option value="REAR_TYRE">Rear Tyre</option>
+                    <option value="FRONT_TYRE">Front Tyre</option>
+                    <option value="BUCKET_TOOTH">Bucket Tooth</option>
+                    <option value="HYDRAULIC_HOSE">Hydraulic Hose</option>
+                    <option value="PIN_BUSH">Pin / Bush</option>
+                    <option value="OTHER">Other Wear Part</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Part Name / Brand *
+                  </label>
+                  <input
+                    required
+                    value={partForm.partName}
+                    onChange={(e) => setPartForm({ ...partForm, partName: e.target.value })}
+                    placeholder="e.g. BKT 16.9-28 / Escorts Tooth"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Supplier / Shop *
+                  </label>
+                  <input
+                    required
+                    value={partForm.supplierName}
+                    onChange={(e) => setPartForm({ ...partForm, supplierName: e.target.value })}
+                    placeholder="e.g. Sri Sai Tyres"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Cost (₹) *
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    min="0"
+                    value={partForm.cost}
+                    onChange={(e) => setPartForm({ ...partForm, cost: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Installed Date
+                  </label>
+                  <input
+                    type="date"
+                    value={partForm.installedDate}
+                    onChange={(e) => setPartForm({ ...partForm, installedDate: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Installed HMR *
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={partForm.installedHmr}
+                    onChange={(e) => setPartForm({ ...partForm, installedHmr: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Warranty Details
+                </label>
+                <input
+                  value={partForm.warrantyInfo}
+                  onChange={(e) => setPartForm({ ...partForm, warrantyInfo: e.target.value })}
+                  placeholder="e.g. 12 months / 1,000 hrs"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPartModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-300 text-sm cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPart}
+                  className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {savingPart ? "Saving..." : "Save Part"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <MediaViewerModal media={preview} onClose={() => setPreview(null)} />
     </div>

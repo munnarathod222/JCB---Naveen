@@ -9,8 +9,28 @@ import {
   Flame,
   Save,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Calendar,
 } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
+
+type DayTrip = {
+  id: string;
+  jcbId: string;
+  jcbName: string;
+  clientName: string;
+  employeeName: string | null;
+  workLocation: string | null;
+  day: number;
+  date: string;
+  startReading: number | null;
+  endReading: number | null;
+  workedHours: number;
+  ratePerHour: number;
+  totalRevenue: number;
+  paymentStatus: string;
+};
 
 type MachineAnalytics = {
   jcbId: string;
@@ -51,6 +71,8 @@ export default function AnalyticsPage() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   });
   const [machines, setMachines] = useState<MachineAnalytics[]>([]);
+  const [dayTrips, setDayTrips] = useState<DayTrip[]>([]);
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [savingPref, setSavingPref] = useState(false);
@@ -74,6 +96,8 @@ export default function AnalyticsPage() {
       if (res.ok) {
         const data = await res.json();
         setMachines(data.machines);
+        setDayTrips(data.dayTrips || []);
+        setSelectedDay(null);
       }
     } finally {
       setLoading(false);
@@ -577,13 +601,42 @@ export default function AnalyticsPage() {
             </section>
           </div>
 
-          {/* 3. Idle Time & Utilization Heatmap */}
+          {/* 3. Interactive Calendar Utilization Heatmap */}
           <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-              <h2 className="font-bold text-slate-900 flex items-center gap-2">
-                <Flame className="w-4 h-4 text-amber-600" />
-                Idle Time &amp; Utilization Heatmap ({month})
-              </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-bold text-slate-900 flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-amber-600" />
+                  Utilization Calendar
+                </h2>
+                <div className="inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const [y, m] = month.split("-").map(Number);
+                      const d = new Date(y, m - 2, 1);
+                      setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+                    }}
+                    className="p-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer"
+                    title="Previous month"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="px-2 text-xs font-bold text-slate-800">{month}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const [y, m] = month.split("-").map(Number);
+                      const d = new Date(y, m, 1);
+                      setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+                    }}
+                    className="p-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer"
+                    title="Next month"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
               <div className="flex flex-wrap gap-3 text-xs">
                 <span>
                   Worked: <strong className="text-emerald-700">{actualHours} hrs</strong>
@@ -597,29 +650,122 @@ export default function AnalyticsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-16 gap-1.5 sm:gap-2">
-              {heatmapDays.map((d) => {
-                const bg =
-                  d.hours === 0
-                    ? "bg-slate-100 text-slate-400 border-slate-200"
-                    : d.hours < 4
-                    ? "bg-amber-100 text-amber-900 border-amber-200"
-                    : d.hours < 8
-                    ? "bg-emerald-200 text-emerald-950 border-emerald-300"
-                    : "bg-emerald-600 text-white border-emerald-700";
+            {(() => {
+              const [y, m] = month.split("-").map(Number);
+              const firstWeekday = new Date(y, m - 1, 1).getDay(); // 0=Sun..6=Sat
+              const filteredTrips =
+                selectedId === "ALL"
+                  ? dayTrips
+                  : dayTrips.filter((t) => t.jcbId === selectedId);
+              const selectedDayLogs =
+                selectedDay != null ? filteredTrips.filter((t) => t.day === selectedDay) : [];
 
-                return (
-                  <div
-                    key={d.day}
-                    title={`Day ${d.day}: ${d.hours} hrs`}
-                    className={`rounded-xl border p-2 text-center ${bg}`}
-                  >
-                    <div className="text-[10px] font-semibold opacity-80">D{d.day}</div>
-                    <div className="text-xs font-bold mt-0.5">{d.hours}h</div>
+              return (
+                <>
+                  <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500">
+                    {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((wd) => (
+                      <div key={wd} className="py-1">
+                        {wd}
+                      </div>
+                    ))}
                   </div>
-                );
-              })}
-            </div>
+
+                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                    {Array.from({ length: firstWeekday }).map((_, idx) => (
+                      <div key={`empty-${idx}`} className="rounded-xl bg-slate-50/50 p-2" />
+                    ))}
+                    {heatmapDays.map((d) => {
+                      const dayTripCount = filteredTrips.filter((t) => t.day === d.day).length;
+                      const isSelected = selectedDay === d.day;
+                      const bg =
+                        d.hours === 0
+                          ? "bg-slate-50 text-slate-500 border-slate-200 hover:border-slate-300"
+                          : d.hours < 4
+                          ? "bg-amber-100 text-amber-900 border-amber-200 hover:border-amber-400"
+                          : d.hours < 8
+                          ? "bg-emerald-200 text-emerald-950 border-emerald-300 hover:border-emerald-500"
+                          : "bg-emerald-600 text-white border-emerald-700 hover:border-emerald-900";
+
+                      return (
+                        <button
+                          key={d.day}
+                          type="button"
+                          onClick={() => setSelectedDay(isSelected ? null : d.day)}
+                          className={`rounded-xl border p-2 text-left transition-all cursor-pointer min-h-[58px] flex flex-col justify-between ${bg} ${
+                            isSelected ? "ring-2 ring-amber-500 ring-offset-1" : ""
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <span className="text-[11px] font-bold">{d.day}</span>
+                            {dayTripCount > 0 && (
+                              <span className="text-[10px] opacity-80 font-medium">
+                                {dayTripCount}t
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs sm:text-sm font-bold">{d.hours}h</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedDay != null && (
+                    <div className="mt-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="font-bold text-sm text-slate-900">
+                          Trip Logs for {month}-{String(selectedDay).padStart(2, "0")} (
+                          {selectedDayLogs.length})
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDay(null)}
+                          className="text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+                        >
+                          Close
+                        </button>
+                      </div>
+                      {selectedDayLogs.length === 0 ? (
+                        <p className="text-xs text-slate-500">
+                          Machine was idle on this day — no trip logs recorded.
+                        </p>
+                      ) : (
+                        <div className="space-y-2">
+                          {selectedDayLogs.map((t) => (
+                            <div
+                              key={t.id}
+                              className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
+                            >
+                              <div>
+                                <div className="font-bold text-slate-900">
+                                  {t.jcbName} • {t.clientName}
+                                </div>
+                                <div className="text-slate-500">
+                                  {t.workLocation ? `Site: ${t.workLocation} • ` : ""}
+                                  {t.employeeName ? `Operator: ${t.employeeName} • ` : ""}
+                                  {t.startReading != null && t.endReading != null
+                                    ? `HMR: ${t.startReading} → ${t.endReading}`
+                                    : ""}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-3 sm:text-right">
+                                <div>
+                                  <div className="font-bold text-slate-900">
+                                    {t.workedHours} hrs × {formatCurrency(t.ratePerHour)}
+                                  </div>
+                                  <div className="font-bold text-emerald-700">
+                                    {formatCurrency(t.totalRevenue)} ({t.paymentStatus})
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              );
+            })()}
 
             <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 pt-1">
               <span className="inline-flex items-center gap-1.5">
@@ -634,6 +780,7 @@ export default function AnalyticsPage() {
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded bg-emerald-600" /> Heavy (8h+)
               </span>
+              <span className="text-slate-400">• Click any day to inspect its trip logs</span>
             </div>
           </section>
         </>
