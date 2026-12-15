@@ -38,6 +38,7 @@ model Jcb {
   loan               JcbLoan?
   serviceLogs        ServiceLog[]
   wearParts          WearPartLog[]
+  bookings           Booking[]
 }
 
 model JcbImage {
@@ -397,6 +398,25 @@ model WearPartLog {
   billUrl       String?
   notes         String?
   createdAt     DateTime  @default(now())
+
+  jcb Jcb @relation(fields: [jcbId], references: [id], onDelete: Cascade)
+}
+
+model Booking {
+  id             String   @id @default(cuid())
+  bookingDate    DateTime
+  jcbId          String
+  clientId       String?
+  clientName     String
+  clientPhone    String?
+  employeeId     String?
+  workLocation   String?
+  estimatedHours Float    @default(8)
+  ratePerHour    Float    @default(1200)
+  status         String   @default("SCHEDULED") // SCHEDULED, COMPLETED, CANCELLED
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   jcb Jcb @relation(fields: [jcbId], references: [id], onDelete: Cascade)
 }

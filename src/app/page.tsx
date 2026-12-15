@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { buildWhatsAppReminderUrl } from "@/lib/whatsapp";
+import { UtilizationCalendar } from "@/components/UtilizationCalendar";
 
 type DashboardData = {
   today?: {
@@ -453,6 +454,9 @@ export default function DashboardPage() {
           )}
         </section>
       </div>
+
+      {/* Utilization & Customer Bookings Calendar */}
+      <UtilizationCalendar />
     </div>
   );
 }
