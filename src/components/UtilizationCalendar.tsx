@@ -260,76 +260,80 @@ export function UtilizationCalendar() {
       : [];
 
   return (
-    <section className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs space-y-4">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-amber-600" />
-            Utilization &amp; Bookings Calendar
+    <section className="bg-white border border-slate-200/90 rounded-2xl p-3 sm:p-5 shadow-xs space-y-3 sm:space-y-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h2 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-1.5">
+            <Calendar className="w-4 h-4 text-amber-600 shrink-0" />
+            Utilization &amp; Bookings
           </h2>
-          <div className="inline-flex items-center gap-1 bg-slate-100 rounded-xl p-1">
-            <button
-              type="button"
-              onClick={() => {
-                const d = new Date(yNum, mNum - 2, 1);
-                setSelectedDay(null);
-                setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-              }}
-              className="p-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer"
-              title="Previous month"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="px-2 text-xs font-bold text-slate-800">{month}</span>
-            <button
-              type="button"
-              onClick={() => {
-                const d = new Date(yNum, mNum, 1);
-                setSelectedDay(null);
-                setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
-              }}
-              className="p-1 rounded-lg hover:bg-white text-slate-700 cursor-pointer"
-              title="Next month"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+          <div className="flex items-center gap-1.5">
+            <div className="inline-flex items-center gap-0.5 bg-slate-100 rounded-lg p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const d = new Date(yNum, mNum - 2, 1);
+                  setSelectedDay(null);
+                  setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+                }}
+                className="p-1 rounded-md hover:bg-white text-slate-700 cursor-pointer"
+                title="Previous month"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-1.5 text-[11px] sm:text-xs font-bold text-slate-800">{month}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const d = new Date(yNum, mNum, 1);
+                  setSelectedDay(null);
+                  setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+                }}
+                className="p-1 rounded-md hover:bg-white text-slate-700 cursor-pointer"
+                title="Next month"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            {machines.length > 0 && (
+              <select
+                value={selectedJcbId}
+                onChange={(e) => setSelectedJcbId(e.target.value)}
+                className="px-2 py-1 border border-slate-200 rounded-lg text-[11px] sm:text-xs font-semibold bg-slate-50 max-w-[120px] sm:max-w-none"
+              >
+                <option value="ALL">All ({machines.length})</option>
+                {machines.map((m) => (
+                  <option key={m.jcbId} value={m.jcbId}>
+                    {m.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
-          {machines.length > 0 && (
-            <select
-              value={selectedJcbId}
-              onChange={(e) => setSelectedJcbId(e.target.value)}
-              className="px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs font-semibold bg-slate-50"
-            >
-              <option value="ALL">All Fleet ({machines.length})</option>
-              {machines.map((m) => (
-                <option key={m.jcbId} value={m.jcbId}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span>
-            Worked: <strong className="text-emerald-700">{actualHours}h</strong>
-          </span>
-          <span>
-            Idle: <strong className="text-red-600">{totalIdle}h</strong>
-          </span>
-          <span>
-            Util: <strong className="text-slate-900">{utilPct}%</strong>
-          </span>
-          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
-            {filteredBookings.length} Booked
-          </span>
+        <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] sm:text-xs">
+          <div className="flex items-center gap-2.5">
+            <span>
+              Work: <strong className="text-emerald-700">{actualHours}h</strong>
+            </span>
+            <span>
+              Idle: <strong className="text-red-600">{totalIdle}h</strong>
+            </span>
+            <span>
+              <strong className="text-slate-900">{utilPct}%</strong>
+            </span>
+            <span className="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">
+              {filteredBookings.length} Booked
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => openScheduleModal()}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-xs cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-950 font-semibold text-[11px] sm:text-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Book Schedule
+            Book
           </button>
         </div>
       </div>
@@ -338,17 +342,22 @@ export function UtilizationCalendar() {
         <div className="py-8 text-center text-xs text-slate-400">Loading calendar...</div>
       ) : (
         <>
-          <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-[10px] sm:text-[11px] font-semibold text-slate-400">
+            {["S", "M", "T", "W", "T", "F", "S"].map((wd, i) => (
+              <div key={i} className="py-0.5 sm:hidden">
+                {wd}
+              </div>
+            ))}
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((wd) => (
-              <div key={wd} className="py-1">
+              <div key={wd} className="py-1 hidden sm:block">
                 {wd}
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2">
             {Array.from({ length: firstWeekday }).map((_, idx) => (
-              <div key={`empty-${idx}`} className="rounded-xl bg-slate-50/50 p-2" />
+              <div key={`empty-${idx}`} className="rounded-lg sm:rounded-xl bg-slate-50/50 p-1" />
             ))}
             {heatmapDays.map((d) => {
               const dayStr = `${month}-${String(d.day).padStart(2, "0")}`;
@@ -377,20 +386,24 @@ export function UtilizationCalendar() {
                   key={d.day}
                   type="button"
                   onClick={() => setSelectedDay(isSelected ? null : d.day)}
-                  className={`rounded-xl border p-1.5 sm:p-2 text-left transition-all cursor-pointer min-h-[60px] flex flex-col justify-between ${bg} ${
+                  className={`rounded-lg sm:rounded-xl border p-1 sm:p-2 text-left transition-all cursor-pointer min-h-[46px] sm:min-h-[60px] flex flex-col justify-between ${bg} ${
                     isSelected ? "ring-2 ring-amber-500 ring-offset-1" : ""
                   }`}
                 >
-                  <div className="flex items-center justify-between w-full gap-1">
-                    <span className="text-[11px] font-bold">{d.day}</span>
+                  <div className="flex items-center justify-between w-full gap-0.5">
+                    <span className="text-[10px] sm:text-[11px] font-bold leading-none">{d.day}</span>
                     {dayTripCount > 0 && (
-                      <span className="text-[10px] opacity-80 font-medium">{dayTripCount}t</span>
+                      <span className="hidden sm:inline text-[10px] opacity-80 font-medium">
+                        {dayTripCount}t
+                      </span>
                     )}
                   </div>
-                  <div className="flex items-end justify-between gap-1">
-                    <span className="text-xs sm:text-sm font-bold">{d.hours}h</span>
+                  <div className="flex items-end justify-between gap-0.5">
+                    <span className="text-[11px] sm:text-sm font-bold leading-none">
+                      {d.hours}h
+                    </span>
                     {dayBookCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[9px] font-bold leading-none">
+                      <span className="px-1 py-0.5 rounded bg-indigo-600 text-white text-[8px] sm:text-[9px] font-bold leading-none">
                         {dayBookCount}B
                       </span>
                     )}

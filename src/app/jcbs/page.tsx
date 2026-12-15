@@ -124,7 +124,7 @@ export default function JcbManagerPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {jcbs.map((jcb) => {
             const docAlerts = jcb.documents.filter((d) => {
               const s = getExpiryStatus(d.expiryDate);
@@ -138,23 +138,23 @@ export default function JcbManagerPage() {
                 href={`/jcbs/${jcb.id}`}
                 className="group bg-white border border-slate-200 rounded-xl overflow-hidden hover:border-amber-400 hover:shadow-md transition-all flex flex-col"
               >
-                <div className="h-40 bg-slate-100 relative overflow-hidden flex items-center justify-center">
+                <div className="h-32 sm:h-36 bg-slate-900/5 relative overflow-hidden flex items-center justify-center p-1">
                   {thumb ? (
                     <img
                       src={thumb}
                       alt={jcb.name}
                       loading="lazy"
                       decoding="async"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-300"
                     />
                   ) : (
                     <div className="flex flex-col items-center text-slate-400">
-                      <Truck className="w-10 h-10 mb-1" />
-                      <span className="text-xs">No photo</span>
+                      <Truck className="w-8 h-8 mb-1" />
+                      <span className="text-[11px]">No photo</span>
                     </div>
                   )}
                   <span
-                    className={`absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                    className={`absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
                       jcb.status === "ACTIVE"
                         ? "bg-emerald-100 text-emerald-800"
                         : jcb.status === "MAINTENANCE"
@@ -166,56 +166,50 @@ export default function JcbManagerPage() {
                   </span>
                 </div>
 
-                <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between space-y-2">
                   <div>
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-bold text-slate-900 group-hover:text-amber-600 transition-colors">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-amber-600 transition-colors truncate">
                           {jcb.name}
                         </h3>
-                        <p className="text-xs font-mono text-slate-500">
+                        <p className="text-[11px] font-mono text-slate-500 truncate">
                           {jcb.registrationNumber} {jcb.model ? `• ${jcb.model}` : ""}
                         </p>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 shrink-0 mt-1" />
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-amber-600 shrink-0 mt-0.5" />
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                      <div className="bg-slate-50 rounded-lg p-2 flex items-center gap-2">
-                        <Clock className="w-3.5 h-3.5 text-amber-600" />
-                        <div>
-                          <div className="text-slate-400">Running</div>
-                          <div className="font-semibold text-slate-800">
-                            {formatHours(jcb.runningHours)}
-                          </div>
-                        </div>
+                    <div className="mt-2 grid grid-cols-2 gap-1.5 text-[11px]">
+                      <div className="bg-slate-50 rounded-lg px-2 py-1.5 flex items-center gap-1.5">
+                        <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                        <span className="font-semibold text-slate-800 truncate">
+                          {formatHours(jcb.runningHours)}
+                        </span>
                       </div>
-                      <div className="bg-slate-50 rounded-lg p-2 flex items-center gap-2">
-                        <ImageIcon className="w-3.5 h-3.5 text-slate-500" />
-                        <div>
-                          <div className="text-slate-400">Photos / Docs</div>
-                          <div className="font-semibold text-slate-800">
-                            {jcb._count.images ?? jcb.images.length} / {jcb.documents.length}
-                          </div>
-                        </div>
+                      <div className="bg-slate-50 rounded-lg px-2 py-1.5 flex items-center gap-1.5">
+                        <ImageIcon className="w-3 h-3 text-slate-500 shrink-0" />
+                        <span className="font-semibold text-slate-800 truncate">
+                          {jcb._count.images ?? jcb.images.length}P / {jcb.documents.length}D
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
                     {jcb.emiAmount ? (
-                      <span className="text-slate-600">
+                      <span className="text-slate-600 truncate">
                         EMI: <strong className="text-slate-900">{formatCurrency(jcb.emiAmount)}</strong>
-                        {jcb.emiDueDay ? ` (Day ${jcb.emiDueDay})` : ""}
+                        {jcb.emiDueDay ? ` (D${jcb.emiDueDay})` : ""}
                       </span>
                     ) : (
-                      <span className="text-slate-400">No EMI configured</span>
+                      <span className="text-slate-400">No EMI</span>
                     )}
 
                     {docAlerts.length > 0 && (
-                      <span className="inline-flex items-center gap-1 text-red-600 font-semibold">
-                        <FileWarning className="w-3.5 h-3.5" />
-                        {docAlerts.length} doc alert
+                      <span className="inline-flex items-center gap-1 text-red-600 font-semibold shrink-0">
+                        <FileWarning className="w-3 h-3" />
+                        {docAlerts.length} alert
                       </span>
                     )}
                   </div>

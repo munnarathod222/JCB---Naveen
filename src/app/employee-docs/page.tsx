@@ -183,7 +183,7 @@ export default function EmployeeDocsPage() {
             <p className="text-sm text-slate-500">No employees added yet.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
             {employees.map((emp) => {
               const empDocs = docs.filter((d) => d.employeeId === emp.id);
               const alertCount = empDocs.filter((d) => {
@@ -199,42 +199,42 @@ export default function EmployeeDocsPage() {
                     setActiveFolderId(emp.id);
                     setFilterType("");
                   }}
-                  className="group text-left bg-white border border-slate-200 hover:border-amber-400 hover:shadow-md rounded-2xl p-5 transition-all cursor-pointer flex flex-col justify-between space-y-4"
+                  className="group text-left bg-white border border-slate-200 hover:border-amber-400 hover:shadow-md rounded-xl p-3 sm:p-4 transition-all cursor-pointer flex flex-col justify-between space-y-2.5"
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-2">
                     {emp.photoUrl ? (
                       <img
                         src={emp.photoUrl}
                         alt={emp.name}
-                        className="w-12 h-12 rounded-2xl object-cover border border-slate-200"
+                        className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl object-cover border border-slate-200 shrink-0"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-500 group-hover:bg-amber-400 group-hover:text-slate-950 flex items-center justify-center transition-colors">
-                        <Folder className="w-6 h-6" />
+                      <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-amber-50 text-amber-500 group-hover:bg-amber-400 group-hover:text-slate-950 flex items-center justify-center transition-colors shrink-0">
+                        <Folder className="w-4 h-4 sm:w-5 sm:h-5" />
                       </div>
                     )}
                     {alertCount > 0 && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">
-                        <AlertTriangle className="w-3 h-3" />
-                        {alertCount} alert
+                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 text-red-700">
+                        <AlertTriangle className="w-2.5 h-2.5" />
+                        {alertCount}
                       </span>
                     )}
                   </div>
 
-                  <div>
-                    <h2 className="font-bold text-slate-900 text-base group-hover:text-amber-700">
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-slate-900 text-xs sm:text-sm group-hover:text-amber-700 truncate">
                       {emp.name}
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">{emp.role}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 truncate">{emp.role}</p>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                     <span>
-                      <strong className="text-slate-800">{empDocs.length}</strong>{" "}
-                      document{empDocs.length === 1 ? "" : "s"}
+                      <strong className="text-slate-800">{empDocs.length}</strong> doc
+                      {empDocs.length === 1 ? "" : "s"}
                     </span>
                     <span className="font-semibold text-amber-700 group-hover:underline">
-                      Open Folder →
+                      Open →
                     </span>
                   </div>
                 </button>
